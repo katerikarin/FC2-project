@@ -27,7 +27,7 @@ bool Hazard::touches(Explorer* explorer) const
 
 void Hazard::tryHurt(Explorer* explorer, QElapsedTimer& cooldown)
 {
-    if (explorer->isDead() || !touches(explorer))
+    if (explorer->isDead() || !isActive() || !touches(explorer))
         return;
     // still protected from this hazard -> no damage this tick
     if (cooldown.isValid() && cooldown.elapsed() < HAZARD_COOLDOWN_MS)
@@ -36,7 +36,19 @@ void Hazard::tryHurt(Explorer* explorer, QElapsedTimer& cooldown)
     explorer->takeDamage(damage);
     cooldown.start();
     flashTimer.start();
+    onHurt(explorer);
     QGraphicsItem::update();
+}
+
+// plain hazards are always dangerous and have no extra effect
+bool Hazard::isActive() const
+{
+    return true;
+}
+
+void Hazard::onHurt(Explorer* explorer)
+{
+    Q_UNUSED(explorer);
 }
 
 void Hazard::update(Explorer* a, Explorer* b)

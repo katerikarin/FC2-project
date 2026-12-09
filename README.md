@@ -168,11 +168,12 @@ classDiagram
 
 Every sigil now has an Unown letter: 1 = G, 2 = O, 3 = L, 4 = D, so together they spell GOLD. The letter is shown in the HUD slot and in a message when you pick the sigil up. The later puzzles ask for these letters, so you have to remember the earlier clues.
 
-Level 4 is the ruined tower (same two Pokemon as level 1). It has its own tiles (cut stone walls, flagstone floor, broken pillars, a stone door), loaded with `TileMap(scene, map, "tower_")`. It is meant to be harder than level 1 and has three areas:
+Level 4 is the ruined tower (same two Pokemon as level 1). It has its own tiles (cut stone walls, flagstone floor, broken pillars, a stone door), loaded with `TileMap(scene, map, "tower_")`. It is meant to be harder than level 1 and has four areas:
 
 1. Mirror hall. Trainer 1 stands on the golden lens and presses `E` (Flash). The beam goes right and bounces off the mirrors. Trainer 2 steps on the round switch under a mirror to turn it between `/` and `\`. The mirrors are chained (dashed line on the floor): a switch turns its own mirror and the next one on the chain, so stepping on every switch does not work. After the first turn there are 20 seconds (shown above the lens) before the mirrors slide back. The beam has to reach the crystal with the letter of sigil 3 (L). Hitting a wrong crystal hurts both trainers by 15, wakes the spikes and resets the mirrors. Lighting L opens the rock slab.
 2. Dark corridor. The floor is dark and most stones drop you. Trainer 1 stands on the lantern and uses Flash, the safe stones glow for 2 seconds. A wrong stone is 15 damage and back to the bottom of the corridor. Both trainers have to get across (the camera does not let one of them run too far ahead).
-3. Dial chamber. Stepping on a dial turns it to the next letter (A D G L O U, then back to A), and the dials are joined, so it also turns the dial on its right. The dials have to read G O L (sigils 1, 2, 3 in order), then both trainers stand on the golden plates. A wrong word hurts both by 15 and resets the dials. The right word shows Sigil 4 (D), then Water Cannon breaks the stone door.
+3. Dial chamber. Stepping on a dial turns it to the next letter (A D G L O U, then back to A), and the dials are joined, so it also turns the dial on its right. The dials have to read G O L (sigils 1, 2, 3 in order), then both trainers stand on the golden plates. A wrong word hurts both by 15 and resets the dials. The right word shows a Poke Ball with Machop for Trainer 2.
+4. Boulder room (Trainer 2 only). Machop knows Strength: Trainer 2 faces a boulder and presses `Enter` to push it one tile. Boulders pushed into the holes fill them, and when all three holes are filled the way to the Master Ball is open. The Master Ball counts as sigil 4 (letter D) and opening it opens the exit. If a boulder gets stuck, stepping on the red rune puts them all back.
 
 `LetterDialPuzzle` is shared: level 2 uses one dial (`"G"`), level 3 two dials (`"GO"`), level 4 three (`"GOL"`). Level 5 uses four dials for the treasure lock, and the answer is built from `Sigil::letterFor(1..4)`. To use it, put the dials as `K` and the confirm plates as `X` and `Y` in the level map; `Level::buildLevel5Puzzles()` makes the lock and opening it opens the vault.
 
@@ -194,6 +195,7 @@ Level 4 is the ruined tower (same two Pokemon as level 1). It has its own tiles 
 ├── PressurePlatePuzzle.{h,cpp}      # Area 2 Unown rune plates + dual 3s final plates
 ├── MirrorBeamPuzzle.{h,cpp}         # Level 4 mirror hall: Flash beam, chained mirrors, letter crystals, 20 s limit
 ├── DarkPathPuzzle.{h,cpp}           # Level 4 dark corridor: Flash shows the safe stones for 2 s
+├── StrengthPuzzle.{h,cpp}           # Level 4 boulder room: Machop pushes boulders into holes, Master Ball
 ├── PatrolHazard.{h,cpp}             # Moving hazard (P in the map) that turns at walls
 ├── LetterDialPuzzle.{h,cpp}         # Stone letter dials (optionally linked) + two confirm plates (levels 2-5)
 ├── hazard.{h,cpp}                   # Hazard base class & animated spike/poison tiles
