@@ -19,6 +19,7 @@ LetterDialPuzzle::LetterDialPuzzle(QGraphicsScene* scene, QList<QPoint> dialCell
     lastCellA = QPoint(-1, -1);
     lastCellB = QPoint(-1, -1);
     bothWereOnPlates = false;
+    linked = false;
 
     int t = TileMap::TileSize;
 
@@ -96,6 +97,29 @@ void LetterDialPuzzle::turnDialUnder(Explorer* e, QPoint& lastCell)
         // after the last letter it goes back to the first one
         dialIndex[i] = (dialIndex[i] + 1) % wheel.size();
         drawDial(i);
+
+        // a linked dial pulls the next one with it (the last dial has nothing on its right)
+        if (linked && i + 1 < dialIndex.size()) {
+            dialIndex[i + 1] = (dialIndex[i + 1] + 1) % wheel.size();
+            drawDial(i + 1);
+        }
+    }
+}
+
+void LetterDialPuzzle::setLinked(bool on)
+{
+    linked = on;
+    if (!on)
+        return;
+
+    // a stone bar between the dials shows that they are joined
+    int t = TileMap::TileSize;
+    for (int i = 0; i + 1 < dialCells.size(); i++) {
+        QGraphicsLineItem* bar = new QGraphicsLineItem(dialCells[i].x() * t + t / 2, dialCells[i].y() * t + t / 2,
+                                                       dialCells[i + 1].x() * t + t / 2, dialCells[i + 1].y() * t + t / 2);
+        bar->setPen(QPen(QColor("#5b5b68"), 4));
+        bar->setZValue(0.8);
+        scene->addItem(bar);
     }
 }
 

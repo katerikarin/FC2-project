@@ -4,6 +4,7 @@
 #include "Puzzle.h"
 #include <QGraphicsScene>
 #include <QGraphicsEllipseItem>
+#include <QGraphicsLineItem>
 #include <QGraphicsPixmapItem>
 #include <QGraphicsSimpleTextItem>
 #include <QPixmap>
@@ -36,6 +37,10 @@ public:
     // the word the dials show right now
     QString currentWord();
 
+    // linked dials: turning a dial also turns the dial on its right,
+    // so the players have to work out how many times to step on each one
+    void setLinked(bool on);
+
 signals:
     void wrongWord();
 
@@ -63,6 +68,7 @@ private:
     QPoint lastCellA;                 // a dial only turns once each time someone steps on it
     QPoint lastCellB;
     bool bothWereOnPlates;            // so the word is checked once, when the second trainer arrives
+    bool linked;
 };
 
 #endif // LETTERDIALPUZZLE_H

@@ -222,6 +222,7 @@ void Level::buildLevel4Puzzles()
     // That makes Sigil 4 appear.
     dialPuzzle = new LetterDialPuzzle(scene, tileMap->cellsWith('K'), "GOL",
                                       tileMap->finalPlateRectA(), tileMap->finalPlateRectB(), this);
+    dialPuzzle->setLinked(true);   // turning a dial also turns the one on its right
     puzzles.append(dialPuzzle);
     connect(dialPuzzle, &LetterDialPuzzle::wrongWord, this, &Level::onPuzzleMistake);
     connect(dialPuzzle, &Puzzle::solved, sigil, &Sigil::appear);
@@ -857,7 +858,7 @@ void Level::checkLevel4Dialogue()
     if (entranceOpen && !area2IntroShown && (cellA.y() <= 13 || cellB.y() <= 13)) {
         area2IntroShown = true;
         QStringList pages;
-        pages.append("Three stone dials guard the top of the tower.\nStepping on a dial turns it to the next letter.");
+        pages.append("Three stone dials guard the top of the tower, joined by a stone bar.\nStepping on a dial turns it AND the dial on its right.");
         pages.append("The carving reads: Speak the first three seals in the order they were found.\nThen both trainers stand on the golden plates together. A wrong word wakes the spikes.");
         emit dialogueRequested(pages, "AREA 2 - DIAL CHAMBER");
         return;
@@ -880,7 +881,7 @@ void Level::requestClueLevel4()
     if (!entranceOpen)
         text = "Trainer 2 turns the mirrors on the round switches, Trainer 1 shines Flash from the lens.\nThe beam has to reach the crystal with the letter of your third sigil (top bar).";
     else if (dialPuzzle != nullptr && !dialPuzzle->isSolved())
-        text = "Step on a dial to turn it. Make the dials read your first three sigil letters in order,\nthen stand on both golden plates at the same time.";
+        text = "Each dial also turns the one on its right. Set the first dial, then the second, then the third,\nuntil they read your first three sigil letters. Then both stand on the golden plates.";
     else if (!gateWeakened && !gateCleared)
         text = "Sigil 4 appeared between the golden plates, go pick it up!";
     else if (!gateCleared)
