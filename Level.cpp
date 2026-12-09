@@ -98,7 +98,7 @@ void Level::loadLevel(int levelNumber)
         scene->addItem(explorerA);
         scene->addItem(explorerB);
         // Hidden rock entrance (48x24, frame 0 = closed, frame 1 = open)
-        entranceSheet.load(QStringLiteral(":/sprites/rock_entrance.png"));
+        entranceSheet.load(":/sprites/" + tileStyle + "rock_entrance.png");
         entranceItem = new QGraphicsPixmapItem();
         entranceItem->setPos(tileMap->entranceRect().topLeft());
         entranceItem->setZValue(3);
@@ -155,7 +155,7 @@ void Level::loadLevel(int levelNumber)
             buildLevel5Puzzles();
 
         // Northern boulder gate (48x48: 0 = intact, 1 = weakened, 2 = cleared black passage)
-        gateSheet.load(QStringLiteral(":/sprites/boulder_gate.png"));
+        gateSheet.load(":/sprites/" + tileStyle + "boulder_gate.png");
         gateItem = new QGraphicsPixmapItem();
         gateItem->setPos(tileMap->gateRect().topLeft());
         gateItem->setZValue(3);
@@ -868,7 +868,7 @@ void Level::checkLevel4Dialogue()
     if (!gateIntroShown && gateWeakened && !gateCleared && (nearGateA || nearGateB)) {
         gateIntroShown = true;
         QStringList pages;
-        pages.append("Sigil 4 cracked the boulders at the top of the tower!\nFace Trainer 2 up at the boulders and press [Enter] for Water Cannon.");
+        pages.append("Sigil 4 cracked the stone door at the top of the tower!\nFace Trainer 2 up at the door and press [Enter] to break it with Water Cannon.");
         emit dialogueRequested(pages, "BOULDER GATE");
     }
 }
@@ -884,7 +884,7 @@ void Level::requestClueLevel4()
     else if (!gateWeakened && !gateCleared)
         text = "Sigil 4 appeared between the golden plates, go pick it up!";
     else if (!gateCleared)
-        text = "The boulder gate is weakened! Move Trainer 2 under the gate,\nface Up, and press [Enter] to clear it with Water Cannon.";
+        text = "The stone door is cracked! Move Trainer 2 under the door,\nface Up, and press [Enter] to break it with Water Cannon.";
     else
         text = "The way is clear! Walk both Trainers into the exit at the top of the tower.";
 
