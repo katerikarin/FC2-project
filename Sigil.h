@@ -5,6 +5,7 @@
 #include <QGraphicsScene>
 #include <QGraphicsRectItem>
 #include <QGraphicsPixmapItem>
+#include <QGraphicsEllipseItem>
 #include <QPixmap>
 #include <QElapsedTimer>
 #include "Explorer.h"
@@ -25,6 +26,9 @@ public:
     // the four letters spell the word that opens the treasure in level 5
     static QString letterFor(int clueId);
 
+    // level 4 shows a master ball instead of the sigil picture (4 frames, 96x24)
+    void setSprite(const QString& path);
+
 public slots:
     void appear();
 
@@ -36,6 +40,7 @@ private:
 
     QGraphicsRectItem* item = nullptr;
     QGraphicsPixmapItem* spriteItem = nullptr;
+    QGraphicsEllipseItem* coin = nullptr;
     QPixmap sheet;
     QElapsedTimer animTimer;
     int clueId;

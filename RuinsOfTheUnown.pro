@@ -25,6 +25,7 @@ SOURCES += \
     SaveSelectWidget.cpp \
     Sigil.cpp \
     SteppingStonePuzzle.cpp \
+    StrengthPuzzle.cpp \
     TileMap.cpp \
     TitleScreen.cpp \
     hazard.cpp \
@@ -51,6 +52,7 @@ HEADERS += \
     SaveSelectWidget.h \
     Sigil.h \
     SteppingStonePuzzle.h \
+    StrengthPuzzle.h \
     TileMap.h \
     TitleScreen.h \
     hazard.h \

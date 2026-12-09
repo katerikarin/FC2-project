@@ -9,7 +9,7 @@ constexpr ClueMetadata kClueCatalog[HUDWidget::SigilCount] = {
     {1, "G", "Sigil G: Mossy Stone",    "Recovered from the Inner Sanctum of Chamber 1."},
     {2, "O", "Sigil O: Shifting Rune", "Recovered from the Shifting Pillars of Chamber 2."},
     {3, "L", "Sigil L: Venom Fang",    "Recovered from the Venom Catacombs of Chamber 3."},
-    {4, "D", "Sigil D: Tower Relic",   "Recovered from the Dial Chamber of Chamber 4."},
+    {4, "D", "Sigil D: Master Ball",   "Won with Machop's Strength in the Boulder Room of Chamber 4."},
     {5, "5", "Sigil V: Unown Core",    "Final relic recovered in Chamber 5."}
 };
 
