@@ -134,6 +134,8 @@ void Level::loadLevel(int levelNumber)
             buildLevel1Puzzles();
         else if (levelNumber == 4)
             buildLevel4Puzzles();
+        else if (levelNumber == 5)
+            buildLevel5Puzzles();
 
         // Northern boulder gate (48x48: 0 = intact, 1 = weakened, 2 = cleared black passage)
         gateSheet.load(QStringLiteral(":/sprites/boulder_gate.png"));
@@ -214,6 +216,27 @@ void Level::buildLevel4Puzzles()
     puzzles.append(dialPuzzle);
     connect(dialPuzzle, &LetterDialPuzzle::wrongWord, this, &Level::onPuzzleMistake);
     connect(dialPuzzle, &Puzzle::solved, sigil, &Sigil::appear);
+}
+
+// level 5 (treasure chamber): the final lock uses the clues from all 4 levels.
+// The answer is made from the sigil letters so it is not written twice.
+// Put the four dials (K) and the two confirm plates (X, Y) in the level 5 map,
+// two dials on each trainer's side.
+void Level::buildLevel5Puzzles()
+{
+    QList<QPoint> dials = tileMap->cellsWith('K');
+    if (dials.size() == 0)
+        return;
+
+    QString answer = "";
+    for (int i = 1; i <= 4; i++)
+        answer += Sigil::letterFor(i);
+
+    treasureLock = new LetterDialPuzzle(scene, dials, answer,
+                                        tileMap->finalPlateRectA(), tileMap->finalPlateRectB(), this);
+    puzzles.append(treasureLock);
+    connect(treasureLock, &LetterDialPuzzle::wrongWord, this, &Level::onPuzzleMistake);
+    connect(treasureLock, &Puzzle::solved, this, &Level::openTreasure);
 }
 
 void Level::update()
@@ -578,6 +601,19 @@ void Level::weakenGate()
         gateWeakened = true;
         updateGateVisual();
     }
+}
+
+// level 5: the treasure lock opens the vault, no water cannon needed
+void Level::openTreasure()
+{
+    gateWeakened = true;
+    gateCleared = true;
+    updateGateVisual();
+
+    QStringList pages;
+    pages.append("G - O - L - D. The four seals glow together and the vault door slides open!");
+    pages.append("The treasure of the Unown is inside. Walk both Trainers into the vault.");
+    emit dialogueRequested(pages, "THE TREASURE LOCK");
 }
 
 void Level::updateGateVisual()

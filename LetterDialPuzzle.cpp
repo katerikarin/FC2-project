@@ -68,7 +68,7 @@ void LetterDialPuzzle::setPlateFrame(QGraphicsPixmapItem* item, int frame)
 void LetterDialPuzzle::drawDial(int i)
 {
     int t = TileMap::TileSize;
-    dialTexts[i]->setText(wheel.mid(dialIndex[i], 1));
+    dialTexts[i]->setText(QString(wheel[dialIndex[i]]));
     QRectF box = dialTexts[i]->boundingRect();
     dialTexts[i]->setPos(t / 2 - box.width() / 2, t / 2 - box.height() / 2);
 }
@@ -77,7 +77,7 @@ QString LetterDialPuzzle::currentWord()
 {
     QString word = "";
     for (int i = 0; i < dialIndex.size(); i++)
-        word = word + wheel.mid(dialIndex[i], 1);
+        word = word + wheel[dialIndex[i]];
     return word;
 }
 

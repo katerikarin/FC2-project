@@ -56,6 +56,7 @@ private slots:
     void openGate();
     void openEntrance();
     void weakenGate();
+    void openTreasure();
     void onWrongPlateTriggered();
     void showSigilLetter(int clueId);
     void onPuzzleMistake();
@@ -75,6 +76,7 @@ private:
     PressurePlatePuzzle* platePuzzle = nullptr;
     MirrorBeamPuzzle* mirrorPuzzle = nullptr;
     LetterDialPuzzle* dialPuzzle = nullptr;
+    LetterDialPuzzle* treasureLock = nullptr;
     QList<TileSpikeHazard*> tileSpikes;
 
     QGraphicsPixmapItem* entranceItem = nullptr;
@@ -123,6 +125,7 @@ private:
     int currentLevel = 1;
     void buildLevel1Puzzles();
     void buildLevel4Puzzles();
+    void buildLevel5Puzzles();
 
     bool area1IntroShown = false;
     bool area2IntroShown = false;
