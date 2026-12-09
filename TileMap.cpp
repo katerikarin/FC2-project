@@ -8,9 +8,10 @@
 #include <QTextStream>
 #include <QTransform>
 
-TileMap::TileMap(QGraphicsScene* scene, const QString& mapResourcePath)
+TileMap::TileMap(QGraphicsScene* scene, const QString& mapResourcePath, const QString& tileStyle)
     : m_scene(scene)
 {
+    m_tileStyle = tileStyle;
     loadTileCoords(QStringLiteral(":/tiles/tileset.json"));
     loadMap(mapResourcePath);
     parseObjects();
@@ -214,8 +215,9 @@ void TileMap::renderStaticLayer()
     if (!m_scene || m_cols <= 0 || m_rows <= 0)
         return;
 
-    const QPixmap tileset(QStringLiteral(":/tiles/tileset.png"));
-    const QPixmap decoSheet(QStringLiteral(":/tiles/deco_rocks.png"));
+    // same layout for every style, only the pictures change (tileset.json is shared)
+    const QPixmap tileset(":/tiles/" + m_tileStyle + "tileset.png");
+    const QPixmap decoSheet(":/tiles/" + m_tileStyle + "deco_rocks.png");
 
     QPixmap canvas(pixelWidth(), pixelHeight());
     canvas.fill(Qt::black);

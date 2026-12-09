@@ -14,7 +14,9 @@ class TileMap {
 public:
     static constexpr int TileSize = 24;
 
-    explicit TileMap(QGraphicsScene* scene, const QString& mapResourcePath = QStringLiteral(":/maps/level1.txt"));
+    // tileStyle picks the tile pictures: "" is the cave, "tower_" uses tower_tileset.png and tower_deco_rocks.png
+    explicit TileMap(QGraphicsScene* scene, const QString& mapResourcePath = QStringLiteral(":/maps/level1.txt"),
+                     const QString& tileStyle = QString());
 
     int cols() const {return m_cols; }
     int rows() const { return m_rows; }
@@ -57,6 +59,7 @@ private:
     QRectF groupBounds(char target) const;
 
     QGraphicsScene* m_scene = nullptr;
+    QString m_tileStyle;
     QGraphicsPixmapItem* m_mapItem = nullptr;
 
     QStringList m_grid;

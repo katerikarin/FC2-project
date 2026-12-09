@@ -5,6 +5,8 @@
         <file alias="floor.png">assets/tiles/floor.png</file>
         <file alias="floor_moss.png">assets/tiles/floor_moss.png</file>
         <file alias="deco_rocks.png">assets/tiles/deco_rocks.png</file>
+        <file alias="tower_tileset.png">assets/tiles/tower_tileset.png</file>
+        <file alias="tower_deco_rocks.png">assets/tiles/tower_deco_rocks.png</file>
     </qresource>
     <qresource prefix="/sprites">
         <file alias="explorer_a.png">assets/sprites/explorer_a.png</file>
