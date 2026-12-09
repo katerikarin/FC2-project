@@ -82,7 +82,10 @@ void Level::loadLevel(int levelNumber)
         QString tileStyle = "";
         if (levelNumber == 4)
             tileStyle = "tower_";
-        tileMap = new TileMap(scene, QString(":/maps/level%1.txt").arg(levelNumber), tileStyle);
+        QString mapStyle = tileStyle;
+        if (levelNumber == 2)
+            mapStyle = "forest_";
+        tileMap = new TileMap(scene, QString(":/maps/level%1.txt").arg(levelNumber), mapStyle);
         QList<QRectF> solids = tileMap->solidRects(entranceOpen, gateCleared);
         for (int i = 0; i < solids.size(); i++)
             addSolid(solids[i]);
@@ -149,6 +152,8 @@ void Level::loadLevel(int levelNumber)
         // the puzzles are different in every level
         if (levelNumber == 1)
             buildLevel1Puzzles();
+        else if (levelNumber == 2)
+            buildLevel2Puzzles();
         else if (levelNumber == 4)
             buildLevel4Puzzles();
         else if (levelNumber == 5)
@@ -205,6 +210,26 @@ void Level::buildLevel1Puzzles()
     puzzles.append(platePuzzle);
     connect(platePuzzle, &PressurePlatePuzzle::wrongPlateTriggered, this, &Level::onWrongPlateTriggered);
     connect(platePuzzle, &Puzzle::solved, sigil, &Sigil::appear);
+}
+
+// Level 2: cooperate at the spring, then use the earlier sigil's letter.
+void Level::buildLevel2Puzzles()
+{
+    QList<QPoint> seals = tileMap->cellsWith('F');
+    QList<QPoint> roots = tileMap->cellsWith('J');
+    if (seals.size() != 1 || roots.size() != 1)
+        return;
+
+    forestPuzzle = new ForestSpringPuzzle(scene, seals[0], roots[0], this);
+    puzzles.append(forestPuzzle);
+    connect(forestPuzzle, &Puzzle::solved, this, &Level::openEntrance);
+
+    // One shared dial uses the actual letter from Sigil 1, not a duplicate constant.
+    dialPuzzle = new LetterDialPuzzle(scene, tileMap->cellsWith('K'), Sigil::letterFor(1),
+                                      tileMap->finalPlateRectA(), tileMap->finalPlateRectB(), this);
+    puzzles.append(dialPuzzle);
+    connect(dialPuzzle, &LetterDialPuzzle::wrongWord, this, &Level::onPuzzleMistake);
+    connect(dialPuzzle, &Puzzle::solved, sigil, &Sigil::appear);
 }
 
 // level 4 (ruined tower): mirror hall then the letter dials
@@ -555,7 +580,9 @@ void Level::triggerFlash()
     }
 
     // level 4: if trainer 1 is on the lens, Flash shoots the light beam
-    if (mirrorPuzzle != nullptr && !mirrorPuzzle->isSolved()) {
+    if (forestPuzzle != nullptr && !forestPuzzle->isSolved()) {
+        forestPuzzle->useFlash(explorerA);
+    } else if (mirrorPuzzle != nullptr && !mirrorPuzzle->isSolved()) {
         mirrorPuzzle->fireBeam(explorerA);
     } else if (darkPuzzle != nullptr && !darkPuzzle->isSolved()) {
         darkPuzzle->lightPath(explorerA);
@@ -682,6 +709,10 @@ void Level::triggerWaterCannon()
         const int row = origin.y() + dy * step;
         const char ch = tileMap->cellAt(col, row);
 
+        if (ch == 'J' && forestPuzzle != nullptr) {
+            forestPuzzle->useWater(explorerA, explorerB, QPoint(col, row));
+        }
+
         if (ch == 'G') {
             if (gateWeakened && !gateCleared) {
                 gateCleared = true;
@@ -742,6 +773,10 @@ void Level::checkDialogueTriggers()
 {
     if (tileMap == nullptr || explorerA == nullptr || explorerB == nullptr)
         return;
+    if (currentLevel == 2) {
+        checkLevel2Dialogue();
+        return;
+    }
     if (currentLevel == 4) {
         checkLevel4Dialogue();
         return;
@@ -812,6 +847,10 @@ void Level::requestClue()
 {
     if (tileMap == nullptr)
         return;
+    if (currentLevel == 2) {
+        requestClueLevel2();
+        return;
+    }
     if (currentLevel == 4) {
         requestClueLevel4();
         return;
@@ -852,6 +891,45 @@ void Level::requestClue()
             },
             QStringLiteral("CLUE — EXIT"));
     }
+}
+
+void Level::checkLevel2Dialogue()
+{
+    if (!area1IntroShown) {
+        area1IntroShown = true;
+        QStringList pages;
+        pages.append("OVERGROWN FOREST: Watch for moving creatures, spikes and poison.");
+        pages.append("Trainer 1: stand on the E seal and press E. Stay there to keep it lit.");
+        pages.append("Trainer 2: face the JET root from one to three tiles away and press Enter. Watering an unlit root hurts!");
+        emit dialogueRequested(pages, "FOREST SPRING");
+        return;
+    }
+    if (entranceOpen && !area2IntroShown &&
+        (explorerA->gridCell().y() < 16 || explorerB->gridCell().y() < 16)) {
+        area2IntroShown = true;
+        QStringList pages;
+        pages.append("The root gate is open. The forest dial remembers the letter on your FIRST sigil.");
+        pages.append("Step on the dial, leave it, and step again to change its letter. Then stand on the two golden plates together.");
+        emit dialogueRequested(pages, "FOREST DIAL");
+    }
+}
+
+void Level::requestClueLevel2()
+{
+    QString text;
+    if (!entranceOpen)
+        text = "Keep Trainer 1 on the E seal after Flash. Trainer 2 faces the JET root and fires Water Cannon within three tiles.";
+    else if (dialPuzzle != nullptr && !dialPuzzle->isSolved())
+        text = "Set the dial to the letter of Sigil 1, shown in your HUD. Stand on both gold plates together to confirm.";
+    else if (!gateWeakened && !gateCleared)
+        text = "Pick up Sigil 2 between the plates. Its letter is needed in later levels.";
+    else if (!gateCleared)
+        text = "Face Trainer 2 north at the cracked gate and use Water Cannon. Both trainers must then enter the exit.";
+    else
+        text = "Both trainers must enter the open northern passage to finish the forest.";
+    QStringList pages;
+    pages.append(text);
+    emit dialogueRequested(pages, "CLUE - LEVEL 2");
 }
 
 // level 4 messages: one at the start, one when they reach the dial chamber, one at the gate
@@ -934,6 +1012,7 @@ void Level::unloadLevel()
     dialPuzzle = nullptr;
     treasureLock = nullptr;
     darkPuzzle = nullptr;
+    forestPuzzle = nullptr;
 
     delete sigil;
     sigil = nullptr;

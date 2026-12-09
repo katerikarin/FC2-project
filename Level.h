@@ -21,6 +21,7 @@
 #include "LetterDialPuzzle.h"
 #include "PatrolHazard.h"
 #include "DarkPathPuzzle.h"
+#include "ForestSpringPuzzle.h"
 
 // Holds everything inside one level: the two explorers, the walls, the exit and the puzzles.
 // MainWindow calls update() every game tick and reset() when the level restarts.
@@ -84,6 +85,7 @@ private:
     LetterDialPuzzle* dialPuzzle = nullptr;
     LetterDialPuzzle* treasureLock = nullptr;
     DarkPathPuzzle* darkPuzzle = nullptr;
+    ForestSpringPuzzle* forestPuzzle = nullptr;
     QList<TileSpikeHazard*> tileSpikes;
     QList<PatrolHazard*> patrollers;    // moving hazards, they start on P in the map
 
@@ -126,12 +128,15 @@ private:
     Sigil* sigil;
 
     void checkDialogueTriggers();
+    void checkLevel2Dialogue();
+    void requestClueLevel2();
     void checkLevel4Dialogue();
     void requestClueLevel4();
 
     // which level is loaded right now, and the puzzles of each level
     int currentLevel = 1;
     void buildLevel1Puzzles();
+    void buildLevel2Puzzles();
     void buildLevel4Puzzles();
     void buildLevel5Puzzles();
 
