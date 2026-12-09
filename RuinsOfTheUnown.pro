@@ -13,8 +13,11 @@ SOURCES += \
     HUDWidget.cpp \
     Level.cpp \
     LetterTrailPuzzle.cpp \
+    LevelSelectWidget.cpp \
     PressurePlatePuzzle.cpp \
     Puzzle.cpp \
+    SaveManager.cpp \
+    SaveSelectWidget.cpp \
     Sigil.cpp \
     SteppingStonePuzzle.cpp \
     TileMap.cpp \
@@ -31,8 +34,11 @@ HEADERS += \
     HUDWidget.h \
     Level.h \
     LetterTrailPuzzle.h \
+    LevelSelectWidget.h \
     PressurePlatePuzzle.h \
     Puzzle.h \
+    SaveManager.h \
+    SaveSelectWidget.h \
     Sigil.h \
     SteppingStonePuzzle.h \
     TileMap.h \
