@@ -19,6 +19,7 @@
 #include "SaveManager.h"
 #include "SaveSelectWidget.h"
 #include "LevelSelectWidget.h"
+#include "LevelCompleteWidget.h"
 
 QT_BEGIN_NAMESPACE
 namespace Ui { class MainWindow; }
@@ -154,6 +155,11 @@ private:
     LevelSelectWidget* levelSelectWidget = nullptr;
     int activeSaveSlot = 1;
     double levelElapsedSec = 0.0;
+
+    // -- lvl complete
+
+    LevelCompleteWidget* levelCompleteWidget = nullptr;
+    SaveSlotData activeSaveData;
 };
 
 #endif // MAINWINDOW_H

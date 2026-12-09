@@ -28,6 +28,7 @@ public:
     void stopShowcase();
     void update(double dt);
     void syncLayout(const QRect& viewportRect);
+    void setOverlayVisible(bool visible);
 
 signals:
     void startRequested();

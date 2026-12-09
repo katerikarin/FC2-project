@@ -24,6 +24,10 @@
         <file alias="title_logo.png">assets/sprites/title_logo.png</file>
         <file alias="save_card_normal.png">assets/sprites/save_card_normal.png</file>
         <file alias="btn_pixel.png">assets/sprites/btn_pixel.png</file>
+        <file alias="save_card_selected.png">assets/sprites/save_card_selected.png</file>
+        <file alias="level_nodes.png">assets/sprites/level_nodes_sheet.png</file>
+        <file alias="app_icon.ico">assets/sprites/app_icon.ico</file>
+        <file alias="app_icon.png">assets/sprites/app_icon.png</file>
     </qresource>
     <qresource prefix="/fx">
         <file alias="flash_glow.png">assets/fx/flash_glow.png</file>
@@ -31,5 +35,8 @@
     </qresource>
     <qresource prefix="/maps">
         <file alias="level1.txt">assets/maps/level1.txt</file>
+    </qresource>
+    <qresource prefix="/fonts">
+        <file alias="ruins_pixel.ttf">assets/fonts/ruins_pixel.ttf</file>
     </qresource>
 </RCC>
