@@ -379,6 +379,24 @@ bool MainWindow::event(QEvent* event) {
 }
 
 void MainWindow::keyPressEvent(QKeyEvent* event) {
+    
+    if (state == GameState::Playing && !event->isAutoRepeat()
+        && event->key() >= Qt::Key_F1 && event->key() <= Qt::Key_F5) {
+        int target = event->key() - Qt::Key_F1 + 1;
+        if (QFile::exists(QStringLiteral(":/maps/level%1.txt").arg(target))) {
+            if (dialogueBox)
+                dialogueBox->clear();
+            level->clearHeldKeys();
+            // give the clues of the earlier levels so later puzzles can be tested
+            persistentClues.clear();
+            for (int i = 1; i < target; i++)
+                persistentClues.insert(i);
+            startLevel(target);
+        }
+        event->accept();
+        return;
+    }
+
     if (state == GameState::Playing) {
         if (dialogueBox && dialogueBox->isActive()) {
             if (!event->isAutoRepeat() && (event->key() == Qt::Key_Space
