@@ -72,7 +72,9 @@ void Level::loadLevel(int levelNumber)
         puzzles.append(altarPuzzle);
         connect(altarPuzzle, &Puzzle::solved, sigil, &Sigil::appear);
     } else {
-        tileMap = new TileMap(scene);
+        // every level has its own map file: level1.txt, level4.txt ...
+        currentLevel = levelNumber;
+        tileMap = new TileMap(scene, QString(":/maps/level%1.txt").arg(levelNumber));
         QList<QRectF> solids = tileMap->solidRects(entranceOpen, gateCleared);
         for (int i = 0; i < solids.size(); i++)
             addSolid(solids[i]);
@@ -102,15 +104,6 @@ void Level::loadLevel(int levelNumber)
         flashFxItem->hide();
         scene->addItem(flashFxItem);
 
-        // Area 1: Stepping stones (1..5) + decoy stones (o)
-        steppingPuzzle = new SteppingStonePuzzle(
-            scene,
-            tileMap->steppingStoneCells(),
-            tileMap->decoyStoneCells(),
-            TileMap::TileSize,
-            this);
-        puzzles.append(steppingPuzzle);
-        connect(steppingPuzzle, &Puzzle::solved, this, &Level::openEntrance);
         // Area 1 poison spills (p = variant 0, q = variant 1)
         for (const QPoint& cell : tileMap->poisonCellsA()) {
             auto* poison = new TilePoisonHazard(cell.x() * TileMap::TileSize, cell.y() * TileMap::TileSize, 0, TileMap::TileSize, 5);
@@ -131,25 +124,16 @@ void Level::loadLevel(int levelNumber)
             scene->addItem(spike);
         }
 
-        // Sigil 1 at L (appears when both final plates are held for ~3 s)
+        // the level's sigil sits at L, its number is the level number
         const QPointF sigilCenter = tileMap->sigilPos() + QPointF(TileMap::TileSize / 2.0, TileMap::TileSize / 2.0);
-        sigil = new Sigil(scene, 1, int(sigilCenter.x()), int(sigilCenter.y()), this);
+        sigil = new Sigil(scene, levelNumber, int(sigilCenter.x()), int(sigilCenter.y()), this);
         connect(sigil, &Sigil::collected, this, &Level::clueCollected);
 
-        // Area 2: Pressure plates (c -> a -> e) + dual final plates (X & Y)
-        QHash<char, QRectF> plateRects;
-        for (char id : {'a', 'b', 'c', 'd', 'e'})
-            plateRects.insert(id, tileMap->plateRect(id));
-
-        platePuzzle = new PressurePlatePuzzle(
-            scene,
-            plateRects,
-            tileMap->finalPlateRectA(),
-            tileMap->finalPlateRectB(),
-            this);
-        puzzles.append(platePuzzle);
-        connect(platePuzzle, &PressurePlatePuzzle::wrongPlateTriggered, this, &Level::onWrongPlateTriggered);
-        connect(platePuzzle, &Puzzle::solved, sigil, &Sigil::appear);
+        // the puzzles are different in every level
+        if (levelNumber == 1)
+            buildLevel1Puzzles();
+        else if (levelNumber == 4)
+            buildLevel4Puzzles();
 
         // Northern boulder gate (48x48: 0 = intact, 1 = weakened, 2 = cleared black passage)
         gateSheet.load(QStringLiteral(":/sprites/boulder_gate.png"));
@@ -173,12 +157,41 @@ void Level::loadLevel(int levelNumber)
             cannonFxItems.append(fx);
         }
     }
+}
 
-    // Milestone 1 only has level 1 (mossy cave)
-    if (levelNumber != 1)
-        return;
+// level 1 (mossy cave): stepping stones then the rune plates
+void Level::buildLevel1Puzzles()
+{
+    // Area 1: Stepping stones (1..5) + decoy stones (o)
+    steppingPuzzle = new SteppingStonePuzzle(
+        scene,
+        tileMap->steppingStoneCells(),
+        tileMap->decoyStoneCells(),
+        TileMap::TileSize,
+        this);
+    puzzles.append(steppingPuzzle);
+    connect(steppingPuzzle, &Puzzle::solved, this, &Level::openEntrance);
 
+    // Area 2: Pressure plates (c -> a -> e) + dual final plates (X & Y)
+    QHash<char, QRectF> plateRects;
+    for (char id : {'a', 'b', 'c', 'd', 'e'})
+        plateRects.insert(id, tileMap->plateRect(id));
 
+    platePuzzle = new PressurePlatePuzzle(
+        scene,
+        plateRects,
+        tileMap->finalPlateRectA(),
+        tileMap->finalPlateRectB(),
+        this);
+    puzzles.append(platePuzzle);
+    connect(platePuzzle, &PressurePlatePuzzle::wrongPlateTriggered, this, &Level::onWrongPlateTriggered);
+    connect(platePuzzle, &Puzzle::solved, sigil, &Sigil::appear);
+}
+
+// level 4 (ruined tower): mirror hall then the letter dials
+void Level::buildLevel4Puzzles()
+{
+    // puzzles come in the next commits
 }
 
 void Level::update()
@@ -618,6 +631,8 @@ void Level::checkDialogueTriggers()
 {
     if (tileMap == nullptr || explorerA == nullptr || explorerB == nullptr)
         return;
+    if (currentLevel != 1)
+        return;
 
     // 1. One-time Area 1 introductory message
     if (!area1IntroShown) {
@@ -680,7 +695,7 @@ void Level::showSigilLetter(int clueId)
 
 void Level::requestClue()
 {
-    if (tileMap == nullptr)
+    if (tileMap == nullptr || currentLevel != 1)
         return;
 
     if (!entranceOpen) {

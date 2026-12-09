@@ -43,6 +43,9 @@ public:
     QList<QPoint> poisonCellsA() const { return m_poisonA; }
     QList<QPoint> poisonCellsB() const { return m_poisonB; }
 
+    // every cell in the map with this character (used by the level 4 puzzles)
+    QList<QPoint> cellsWith(char ch) const;
+
 private:
     void loadMap(const QString& mapResourcePath);
     void loadTileCoords(const QString& jsonResourcePath);

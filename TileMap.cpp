@@ -71,7 +71,22 @@ bool TileMap::isWalkableCell(int col, int row, bool entranceOpen, bool gateClear
         return entranceOpen;
     if (ch == 'G')
         return gateCleared;
+    // mirrors and crystals (level 4) stand on the floor but you cant walk through them
+    if (ch == '/' || ch == '\\' || ch == 'C')
+        return false;
     return true;
+}
+
+QList<QPoint> TileMap::cellsWith(char ch) const
+{
+    QList<QPoint> cells;
+    for (int r = 0; r < m_rows; r++) {
+        for (int c = 0; c < m_cols; c++) {
+            if (cellAt(c, r) == ch)
+                cells.append(QPoint(c, r));
+        }
+    }
+    return cells;
 }
 
 

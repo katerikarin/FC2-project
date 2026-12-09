@@ -112,6 +112,11 @@ private:
 
     void checkDialogueTriggers();
 
+    // which level is loaded right now, and the puzzles of each level
+    int currentLevel = 1;
+    void buildLevel1Puzzles();
+    void buildLevel4Puzzles();
+
     bool area1IntroShown = false;
     bool area2IntroShown = false;
     bool gateIntroShown = false;
