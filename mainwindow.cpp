@@ -127,19 +127,21 @@ void MainWindow::updateViewportScale() {
 }
 
 void MainWindow::updateCamera() {
-    if (!view || !scene) return;
-    const double halfViewH = Config::LogicalViewH / 2.0;
-    const double maxCenterY = qMax(halfViewH, scene->height() - halfViewH);
+    if (!view || !scene || !level) return;
+    Explorer* a = level->getExplorerA();
+    Explorer* b = level->getExplorerB();
+    if (!a || !b) return;
 
-    double targetY = maxCenterY; // default to southern spawn area
-    if (level && level->getExplorerA() && level->getExplorerB()) {
-        const double yA = level->getExplorerA()->sceneBoundingRect().center().y();
-        const double yB = level->getExplorerB()->sceneBoundingRect().center().y();
-        targetY = qMin(yA, yB); // northernmost player = smallest Y
-    }
+    // Follow the midpoint so BOTH trainers stay visible.
+    const QPointF mid = (a->bodyRect().center() + b->bodyRect().center()) / 2.0;
 
-    const double clampedY = qBound(halfViewH, targetY, maxCenterY);
-    view->centerOn(Config::LogicalViewW / 2.0, clampedY);
+    // Clamp on both axes; maps smaller than the view stay centred.
+    const auto clampAxis = [](double target, double mapSize, double viewSize) {
+        if (mapSize <= viewSize) return mapSize / 2.0;
+        return qBound(viewSize / 2.0, target, mapSize - viewSize / 2.0);
+    };
+    view->centerOn(clampAxis(mid.x(), scene->width(), Config::LogicalViewW),
+                   clampAxis(mid.y(), scene->height(), Config::LogicalViewH));
 }
 
 void MainWindow::resizeEvent(QResizeEvent* event) {

@@ -370,12 +370,11 @@ void Level::addSolid(const QRectF& r)
 
 // Safety net for L1-05: if anything ever pushes an explorer past the outer wall,
 // put it back inside the walkable area.
-void Level::keepInside(Explorer* explorer)
-{
-    if (tileMap == nullptr && world == nullptr)
+void Level::keepInside(Explorer* explorer) {
+    if (tileMap != nullptr || world == nullptr)
         return;
 
-    QRectF area = tileMap ? tileMap->playArea() : world->playArea();
+    QRectF area = world->playArea();
     QRectF box = explorer->sceneBoundingRect();
 
     double dx = 0;
@@ -460,7 +459,18 @@ void Level::updateExplorerGrid(Explorer* explorer, int dx, int dy, double elapse
         const QPoint cur = explorer->gridCell();
         const int nextCol = cur.x() + stepX;
         const int nextRow = cur.y() + stepY;
-        if (canStepToCell(nextCol, nextRow)) {
+
+        // Refuse a step that takes the trainers further apart than the camera
+        // can show. Walking closer together is always allowed.
+        const Explorer* other = (explorer == explorerA) ? explorerB : explorerA;
+        const QPoint mate = other->destinationCell();
+        const int gapX = qAbs(nextCol - mate.x());
+        const int gapY = qAbs(nextRow - mate.y());
+        const bool tooFar =
+            (stepX != 0 && gapX > Config::ViewportTilesW - 2 && gapX > qAbs(cur.x() - mate.x())) ||
+            (stepY != 0 && gapY > Config::ViewportTilesH - 2 && gapY > qAbs(cur.y() - mate.y()));
+
+        if (!tooFar && canStepToCell(nextCol, nextRow)) {
             explorer->startStepTo(nextCol, nextRow);
         }
     }
@@ -544,8 +554,8 @@ bool Level::bothAtExit()
             return false;
 
         const QRectF exitPassage = tileMap->gateRect();
-        const QPointF centerA = explorerA->sceneBoundingRect().center();
-        const QPointF centerB = explorerB->sceneBoundingRect().center();
+        const QPointF centerA = explorerA->bodyRect().center();
+        const QPointF centerB = explorerB->bodyRect().center();
         return exitPassage.contains(centerA) && exitPassage.contains(centerB);
     }
 
