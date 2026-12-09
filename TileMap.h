@@ -14,7 +14,9 @@ class TileMap {
 public:
     static constexpr int TileSize = 24;
 
-    explicit TileMap(QGraphicsScene* scene, const QString& mapResourcePath = QStringLiteral(":/maps/level1.txt"));
+    // tileStyle picks the tile pictures: "" is the cave, "tower_" uses tower_tileset.png and tower_deco_rocks.png
+    explicit TileMap(QGraphicsScene* scene, const QString& mapResourcePath = QStringLiteral(":/maps/level1.txt"),
+                     const QString& tileStyle = QString());
 
     int cols() const {return m_cols; }
     int rows() const { return m_rows; }
@@ -43,6 +45,9 @@ public:
     QList<QPoint> poisonCellsA() const { return m_poisonA; }
     QList<QPoint> poisonCellsB() const { return m_poisonB; }
 
+    // every cell in the map with this character (used by the level 4 puzzles)
+    QList<QPoint> cellsWith(char ch) const;
+
 private:
     void loadMap(const QString& mapResourcePath);
     void loadTileCoords(const QString& jsonResourcePath);
@@ -54,6 +59,7 @@ private:
     QRectF groupBounds(char target) const;
 
     QGraphicsScene* m_scene = nullptr;
+    QString m_tileStyle;
     QGraphicsPixmapItem* m_mapItem = nullptr;
 
     QStringList m_grid;

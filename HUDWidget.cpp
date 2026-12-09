@@ -1,15 +1,16 @@
 #include "HUDWidget.h"
+#include "Sigil.h"
 #include <QPainter>
 #include <QFont>
 #include <QMouseEvent>
 
 namespace {
 constexpr ClueMetadata kClueCatalog[HUDWidget::SigilCount] = {
-    {1, "1", "Sigil I: Mossy Stone",    "Recovered from the Inner Sanctum of Chamber 1."},
-    {2, "2", "Sigil II: Shifting Rune", "Recovered from the Shifting Pillars of Chamber 2."},
-    {3, "3", "Sigil III: Venom Fang",   "Recovered from the Venom Catacombs of Chamber 3."},
-    {4, "4", "Master Ball",             "Ancient artifact recovered in Chamber 4."},
-    {5, "5", "Sigil V: Unown Core",     "Final relic recovered in Chamber 5."}
+    {1, "G", "Sigil G: Mossy Stone",    "Recovered from the Inner Sanctum of Chamber 1."},
+    {2, "O", "Sigil O: Shifting Rune", "Recovered from the Shifting Pillars of Chamber 2."},
+    {3, "L", "Sigil L: Venom Fang",    "Recovered from the Venom Catacombs of Chamber 3."},
+    {4, "D", "Sigil D: Tower Relic",   "Recovered from the Dial Chamber of Chamber 4."},
+    {5, "5", "Sigil V: Unown Core",    "Final relic recovered in Chamber 5."}
 };
 
 QFont makePixelFont(int pointSize, QWidget* w)
@@ -218,6 +219,7 @@ void HUDWidget::paintEvent(QPaintEvent*)
     for (int i = 0; i < SigilCount; ++i) {
         const QRect sRect = relicRect(i);
         const bool got = m_collected[i];
+        const QString letter = Sigil::letterFor(i + 1);
 
         p.fillRect(sRect, got ? QColor(245, 196, 46) : QColor(52, 68, 60));
         const QRect inner = sRect.adjusted(px, px, -px, -px);
@@ -226,9 +228,16 @@ void HUDWidget::paintEvent(QPaintEvent*)
         if (got && !m_sigilSheetPix.isNull()) {
             const int inset = qRound(3 * s);
             p.drawPixmap(inner.adjusted(inset, inset, -inset, -inset), m_sigilSheetPix.copy(0, 0, 24, 24));
+            if (!letter.isEmpty()) {
+                p.setPen(QColor(18, 16, 10));
+                p.drawText(inner.adjusted(px, px, px, px), Qt::AlignCenter, letter);
+                p.setPen(QColor(255, 236, 118));
+                p.drawText(inner, Qt::AlignCenter, letter);
+            }
         } else {
             p.setPen(got ? QColor(255, 222, 18) : QColor(135, 150, 142));
-            p.drawText(inner, Qt::AlignCenter, QString::number(i + 1));
+            const QString slotText = (got && !letter.isEmpty()) ? letter : QString::number(i + 1);
+            p.drawText(inner, Qt::AlignCenter, slotText);
         }
     }
 }

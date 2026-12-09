@@ -8,13 +8,17 @@ CONFIG += c++17
 
 SOURCES += \
     AltarPuzzle.cpp \
+    DarkPathPuzzle.cpp \
     DialogueBox.cpp \
     Explorer.cpp \
     HUDWidget.cpp \
     Level.cpp \
+    LetterDialPuzzle.cpp \
     LetterTrailPuzzle.cpp \
     LevelCompleteWidget.cpp \
     LevelSelectWidget.cpp \
+    MirrorBeamPuzzle.cpp \
+    PatrolHazard.cpp \
     PressurePlatePuzzle.cpp \
     Puzzle.cpp \
     SaveManager.cpp \
@@ -30,13 +34,17 @@ SOURCES += \
 
 HEADERS += \
     AltarPuzzle.h \
+    DarkPathPuzzle.h \
     DialogueBox.h \
     Explorer.h \
     HUDWidget.h \
     Level.h \
+    LetterDialPuzzle.h \
     LetterTrailPuzzle.h \
     LevelCompleteWidget.h \
     LevelSelectWidget.h \
+    MirrorBeamPuzzle.h \
+    PatrolHazard.h \
     PressurePlatePuzzle.h \
     Puzzle.h \
     SaveManager.h \

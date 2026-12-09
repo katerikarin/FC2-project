@@ -76,7 +76,13 @@ void Level::loadLevel(int levelNumber)
         puzzles.append(altarPuzzle);
         connect(altarPuzzle, &Puzzle::solved, sigil, &Sigil::appear);
     } else {
-        tileMap = new TileMap(scene);
+        // every level has its own map file: level1.txt, level4.txt ...
+        currentLevel = levelNumber;
+        // level 4 is the ruined tower so it has its own tiles
+        QString tileStyle = "";
+        if (levelNumber == 4)
+            tileStyle = "tower_";
+        tileMap = new TileMap(scene, QString(":/maps/level%1.txt").arg(levelNumber), tileStyle);
         QList<QRectF> solids = tileMap->solidRects(entranceOpen, gateCleared);
         for (int i = 0; i < solids.size(); i++)
             addSolid(solids[i]);
@@ -92,7 +98,7 @@ void Level::loadLevel(int levelNumber)
         scene->addItem(explorerA);
         scene->addItem(explorerB);
         // Hidden rock entrance (48x24, frame 0 = closed, frame 1 = open)
-        entranceSheet.load(QStringLiteral(":/sprites/rock_entrance.png"));
+        entranceSheet.load(":/sprites/" + tileStyle + "rock_entrance.png");
         entranceItem = new QGraphicsPixmapItem();
         entranceItem->setPos(tileMap->entranceRect().topLeft());
         entranceItem->setZValue(3);
@@ -106,15 +112,6 @@ void Level::loadLevel(int levelNumber)
         flashFxItem->hide();
         scene->addItem(flashFxItem);
 
-        // Area 1: Stepping stones (1..5) + decoy stones (o)
-        steppingPuzzle = new SteppingStonePuzzle(
-            scene,
-            tileMap->steppingStoneCells(),
-            tileMap->decoyStoneCells(),
-            TileMap::TileSize,
-            this);
-        puzzles.append(steppingPuzzle);
-        connect(steppingPuzzle, &Puzzle::solved, this, &Level::openEntrance);
         // Area 1 poison spills (p = variant 0, q = variant 1)
         for (const QPoint& cell : tileMap->poisonCellsA()) {
             auto* poison = new TilePoisonHazard(cell.x() * TileMap::TileSize, cell.y() * TileMap::TileSize, 0, TileMap::TileSize, 5);
@@ -135,28 +132,30 @@ void Level::loadLevel(int levelNumber)
             scene->addItem(spike);
         }
 
-        // Sigil 1 at L (appears when both final plates are held for ~3 s)
+        // moving hazards (P): they float left and right until they hit a wall
+        QList<QPoint> patrolCells = tileMap->cellsWith('P');
+        for (int i = 0; i < patrolCells.size(); i++) {
+            PatrolHazard* patroller = new PatrolHazard(tileMap, patrolCells[i]);
+            patrollers.append(patroller);
+            hazards.append(patroller);
+            scene->addItem(patroller);
+        }
+
+        // the level's sigil sits at L, its number is the level number
         const QPointF sigilCenter = tileMap->sigilPos() + QPointF(TileMap::TileSize / 2.0, TileMap::TileSize / 2.0);
-        sigil = new Sigil(scene, 1, int(sigilCenter.x()), int(sigilCenter.y()), this);
+        sigil = new Sigil(scene, levelNumber, int(sigilCenter.x()), int(sigilCenter.y()), this);
         connect(sigil, &Sigil::collected, this, &Level::clueCollected);
 
-        // Area 2: Pressure plates (c -> a -> e) + dual final plates (X & Y)
-        QHash<char, QRectF> plateRects;
-        for (char id : {'a', 'b', 'c', 'd', 'e'})
-            plateRects.insert(id, tileMap->plateRect(id));
-
-        platePuzzle = new PressurePlatePuzzle(
-            scene,
-            plateRects,
-            tileMap->finalPlateRectA(),
-            tileMap->finalPlateRectB(),
-            this);
-        puzzles.append(platePuzzle);
-        connect(platePuzzle, &PressurePlatePuzzle::wrongPlateTriggered, this, &Level::onWrongPlateTriggered);
-        connect(platePuzzle, &Puzzle::solved, sigil, &Sigil::appear);
+        // the puzzles are different in every level
+        if (levelNumber == 1)
+            buildLevel1Puzzles();
+        else if (levelNumber == 4)
+            buildLevel4Puzzles();
+        else if (levelNumber == 5)
+            buildLevel5Puzzles();
 
         // Northern boulder gate (48x48: 0 = intact, 1 = weakened, 2 = cleared black passage)
-        gateSheet.load(QStringLiteral(":/sprites/boulder_gate.png"));
+        gateSheet.load(":/sprites/" + tileStyle + "boulder_gate.png");
         gateItem = new QGraphicsPixmapItem();
         gateItem->setPos(tileMap->gateRect().topLeft());
         gateItem->setZValue(3);
@@ -165,6 +164,7 @@ void Level::loadLevel(int levelNumber)
 
         // Collecting Sigil 1 weakens the boulder gate
         connect(sigil, &Sigil::collected, this, &Level::weakenGate);
+        connect(sigil, &Sigil::collected, this, &Level::showSigilLetter);
 
         // Water Cannon VFX pool (up to 3 tiles of 24x24 animated water stream)
         cannonFxSheet.load(QStringLiteral(":/fx/water_cannon.png"));
@@ -176,12 +176,82 @@ void Level::loadLevel(int levelNumber)
             cannonFxItems.append(fx);
         }
     }
+}
 
-    // Milestone 1 only has level 1 (mossy cave)
-    if (levelNumber != 1)
+// level 1 (mossy cave): stepping stones then the rune plates
+void Level::buildLevel1Puzzles()
+{
+    // Area 1: Stepping stones (1..5) + decoy stones (o)
+    steppingPuzzle = new SteppingStonePuzzle(
+        scene,
+        tileMap->steppingStoneCells(),
+        tileMap->decoyStoneCells(),
+        TileMap::TileSize,
+        this);
+    puzzles.append(steppingPuzzle);
+    connect(steppingPuzzle, &Puzzle::solved, this, &Level::openEntrance);
+
+    // Area 2: Pressure plates (c -> a -> e) + dual final plates (X & Y)
+    QHash<char, QRectF> plateRects;
+    for (char id : {'a', 'b', 'c', 'd', 'e'})
+        plateRects.insert(id, tileMap->plateRect(id));
+
+    platePuzzle = new PressurePlatePuzzle(
+        scene,
+        plateRects,
+        tileMap->finalPlateRectA(),
+        tileMap->finalPlateRectB(),
+        this);
+    puzzles.append(platePuzzle);
+    connect(platePuzzle, &PressurePlatePuzzle::wrongPlateTriggered, this, &Level::onWrongPlateTriggered);
+    connect(platePuzzle, &Puzzle::solved, sigil, &Sigil::appear);
+}
+
+// level 4 (ruined tower): mirror hall then the letter dials
+void Level::buildLevel4Puzzles()
+{
+    // Area 1: the mirror hall. The crystals are O, G, L (top to bottom in the map)
+    // and the beam has to hit L, the letter of Sigil 3 (the earlier clue)
+    mirrorPuzzle = new MirrorBeamPuzzle(scene, tileMap, "OGL", "L", this);
+    puzzles.append(mirrorPuzzle);
+    connect(mirrorPuzzle, &MirrorBeamPuzzle::wrongCrystal, this, &Level::onPuzzleMistake);
+    connect(mirrorPuzzle, &MirrorBeamPuzzle::timeUp, this, &Level::onMirrorTimeUp);
+    connect(mirrorPuzzle, &Puzzle::solved, this, &Level::openEntrance);
+
+    // Area 2: the dark corridor. Flash from the lantern shows the safe stones for a moment
+    darkPuzzle = new DarkPathPuzzle(scene, tileMap, this);
+    puzzles.append(darkPuzzle);
+
+    // Area 3: the dial chamber. The three dials have to spell G O L (the letters of
+    // sigils 1, 2 and 3 in order), then both trainers stand on the golden plates.
+    // That makes Sigil 4 appear.
+    dialPuzzle = new LetterDialPuzzle(scene, tileMap->cellsWith('K'), "GOL",
+                                      tileMap->finalPlateRectA(), tileMap->finalPlateRectB(), this);
+    dialPuzzle->setLinked(true);   // turning a dial also turns the one on its right
+    puzzles.append(dialPuzzle);
+    connect(dialPuzzle, &LetterDialPuzzle::wrongWord, this, &Level::onPuzzleMistake);
+    connect(dialPuzzle, &Puzzle::solved, sigil, &Sigil::appear);
+}
+
+// level 5 (treasure chamber): the final lock uses the clues from all 4 levels.
+// The answer is made from the sigil letters so it is not written twice.
+// Put the four dials (K) and the two confirm plates (X, Y) in the level 5 map,
+// two dials on each trainer's side.
+void Level::buildLevel5Puzzles()
+{
+    QList<QPoint> dials = tileMap->cellsWith('K');
+    if (dials.size() == 0)
         return;
 
+    QString answer = "";
+    for (int i = 1; i <= 4; i++)
+        answer += Sigil::letterFor(i);
 
+    treasureLock = new LetterDialPuzzle(scene, dials, answer,
+                                        tileMap->finalPlateRectA(), tileMap->finalPlateRectB(), this);
+    puzzles.append(treasureLock);
+    connect(treasureLock, &LetterDialPuzzle::wrongWord, this, &Level::onPuzzleMistake);
+    connect(treasureLock, &Puzzle::solved, this, &Level::openTreasure);
 }
 
 void Level::update()
@@ -222,6 +292,9 @@ void Level::update(double elapsedSeconds)
         explorerB->animate(explorerB->pos() - oldB, elapsedSeconds);
     }
 
+    // move the patrollers first so the damage check uses where they are now
+    for (int i = 0; i < patrollers.size(); i++)
+        patrollers[i]->move();
     for (int i = 0; i < hazards.size(); i++)
         hazards[i]->update(explorerA, explorerB);
 
@@ -253,6 +326,8 @@ void Level::reset()
 
     for (int i = 0; i < hazards.size(); i++)
         hazards[i]->reset();
+    for (int i = 0; i < patrollers.size(); i++)
+        patrollers[i]->backToStart();
 
     for (int i = 0; i < puzzles.size(); i++)
         puzzles[i]->reset();
@@ -281,6 +356,7 @@ void Level::reset()
     }
     area1IntroShown = false;
     area2IntroShown = false;
+    corridorIntroShown = false;
     gateIntroShown = false;
 }
 
@@ -478,7 +554,12 @@ void Level::triggerFlash()
         flashFxItem->show();
     }
 
-    if (steppingPuzzle != nullptr && !steppingPuzzle->isSolved()) {
+    // level 4: if trainer 1 is on the lens, Flash shoots the light beam
+    if (mirrorPuzzle != nullptr && !mirrorPuzzle->isSolved()) {
+        mirrorPuzzle->fireBeam(explorerA);
+    } else if (darkPuzzle != nullptr && !darkPuzzle->isSolved()) {
+        darkPuzzle->lightPath(explorerA);
+    } else if (steppingPuzzle != nullptr && !steppingPuzzle->isSolved()) {
         steppingPuzzle->revealNextStone();
     } else if (platePuzzle != nullptr && !platePuzzle->isSolved()) {
         platePuzzle->revealNextPlate();
@@ -511,6 +592,15 @@ void Level::onWrongPlateTriggered()
         explorerB->takeDamage(10);
 }
 
+// level 4 mistakes cost more than level 1: both trainers lose 15 and the spikes come out
+void Level::onPuzzleMistake()
+{
+    for (int i = 0; i < tileSpikes.size(); i++)
+        tileSpikes[i]->triggerBurst();
+    explorerA->takeDamage(15);
+    explorerB->takeDamage(15);
+}
+
 bool Level::bothAtExit()
 {
     if (tileMap != nullptr) {
@@ -534,6 +624,27 @@ void Level::weakenGate()
         gateWeakened = true;
         updateGateVisual();
     }
+}
+
+// the 20 seconds of the mirror hall ran out, the mirrors already slid back
+void Level::onMirrorTimeUp()
+{
+    QStringList pages;
+    pages.append("Too slow! The mirrors slid back to where they started.\nThe clock starts again when a mirror turns.");
+    emit dialogueRequested(pages, "MIRROR HALL");
+}
+
+// level 5: the treasure lock opens the vault, no water cannon needed
+void Level::openTreasure()
+{
+    gateWeakened = true;
+    gateCleared = true;
+    updateGateVisual();
+
+    QStringList pages;
+    pages.append("G - O - L - D. The four seals glow together and the vault door slides open!");
+    pages.append("The treasure of the Unown is inside. Walk both Trainers into the vault.");
+    emit dialogueRequested(pages, "THE TREASURE LOCK");
 }
 
 void Level::updateGateVisual()
@@ -631,6 +742,12 @@ void Level::checkDialogueTriggers()
 {
     if (tileMap == nullptr || explorerA == nullptr || explorerB == nullptr)
         return;
+    if (currentLevel == 4) {
+        checkLevel4Dialogue();
+        return;
+    }
+    if (currentLevel != 1)
+        return;
 
     // 1. One-time Area 1 introductory message
     if (!area1IntroShown) {
@@ -681,9 +798,25 @@ void Level::checkDialogueTriggers()
     }
 }
 
+// tells the players which letter they just got, they need it in later levels
+void Level::showSigilLetter(int clueId)
+{
+    QString letter = Sigil::letterFor(clueId);
+    QStringList pages;
+    pages.append(QString("You got Sigil %1! The Unown letter %2 is carved on it.").arg(clueId).arg(letter));
+    pages.append("Remember it. Your letters stay in the top bar, a sealed door later will ask for them.");
+    emit dialogueRequested(pages, QString("SIGIL %1").arg(clueId));
+}
+
 void Level::requestClue()
 {
     if (tileMap == nullptr)
+        return;
+    if (currentLevel == 4) {
+        requestClueLevel4();
+        return;
+    }
+    if (currentLevel != 1)
         return;
 
     if (!entranceOpen) {
@@ -721,6 +854,74 @@ void Level::requestClue()
     }
 }
 
+// level 4 messages: one at the start, one when they reach the dial chamber, one at the gate
+void Level::checkLevel4Dialogue()
+{
+    if (!area1IntroShown) {
+        area1IntroShown = true;
+        QStringList pages;
+        pages.append("The Ruined Tower. Old mirrors stand in the hall and three crystals glow with Unown letters.");
+        pages.append("A carving on the floor says: Light the crystal of the third seal.\nThe seals you carry are the letters in the top bar.");
+        pages.append("Trainer 1: stand on the golden lens and press [E] to shine Flash.\nTrainer 2: step on the round switch under a mirror to turn it.");
+        pages.append("The mirrors are chained together. A switch turns its own mirror AND the next one on the chain.\nAfter the first turn you have 20 seconds before they slide back.");
+        emit dialogueRequested(pages, "AREA 1 - MIRROR HALL");
+        return;
+    }
+
+    QPoint cellA = explorerA->gridCell();
+    QPoint cellB = explorerB->gridCell();
+
+    // the dark corridor is rows 15 to 23, between the rock entrance and the dial chamber
+    if (entranceOpen && !corridorIntroShown && (cellA.y() <= 23 || cellB.y() <= 23)) {
+        corridorIntroShown = true;
+        QStringList pages;
+        pages.append("This hall is pitch dark. Most of the floor stones are broken and drop you back down.");
+        pages.append("Trainer 1: stand on the lantern and press [E]. The safe stones glow for 2 seconds.\nRemember the path! Both trainers have to make it across.");
+        emit dialogueRequested(pages, "AREA 2 - DARK CORRIDOR");
+        return;
+    }
+
+    // the dial chamber starts above row 14
+    if (entranceOpen && !area2IntroShown && (cellA.y() <= 13 || cellB.y() <= 13)) {
+        area2IntroShown = true;
+        QStringList pages;
+        pages.append("Three stone dials guard the top of the tower, joined by a stone bar.\nStepping on a dial turns it AND the dial on its right.");
+        pages.append("The carving reads: Speak the first three seals in the order they were found.\nThen both trainers stand on the golden plates together. A wrong word wakes the spikes.");
+        emit dialogueRequested(pages, "AREA 3 - DIAL CHAMBER");
+        return;
+    }
+
+    bool nearGateA = (cellA.y() <= 4 && cellA.x() >= 5 && cellA.x() <= 9);
+    bool nearGateB = (cellB.y() <= 4 && cellB.x() >= 5 && cellB.x() <= 9);
+    if (!gateIntroShown && gateWeakened && !gateCleared && (nearGateA || nearGateB)) {
+        gateIntroShown = true;
+        QStringList pages;
+        pages.append("Sigil 4 cracked the stone door at the top of the tower!\nFace Trainer 2 up at the door and press [Enter] to break it with Water Cannon.");
+        emit dialogueRequested(pages, "BOULDER GATE");
+    }
+}
+
+// what the H key says in level 4, depending on how far the players are
+void Level::requestClueLevel4()
+{
+    QString text;
+    if (!entranceOpen)
+        text = "A switch turns its mirror and the next one on the chain, so not every switch is needed.\nThe beam from the lens has to reach the crystal with the letter of your third sigil (top bar).";
+    else if (darkPuzzle != nullptr && !darkPuzzle->isSolved())
+        text = "Trainer 1 shines Flash from the lantern, the safe stones glow for 2 seconds.\nOne trainer walks while the other one remembers, a wrong stone sends you back down.";
+    else if (dialPuzzle != nullptr && !dialPuzzle->isSolved())
+        text = "Each dial also turns the one on its right. Set the first dial, then the second, then the third,\nuntil they read your first three sigil letters. Then both stand on the golden plates.";
+    else if (!gateWeakened && !gateCleared)
+        text = "Sigil 4 appeared between the golden plates, go pick it up!";
+    else if (!gateCleared)
+        text = "The stone door is cracked! Move Trainer 2 under the door,\nface Up, and press [Enter] to break it with Water Cannon.";
+    else
+        text = "The way is clear! Walk both Trainers into the exit at the top of the tower.";
+
+    QStringList pages;
+    pages.append(text);
+    emit dialogueRequested(pages, "CLUE - LEVEL 4");
+}
 
 void Level::unloadLevel()
 {
@@ -729,6 +930,10 @@ void Level::unloadLevel()
     puzzles.clear();
     steppingPuzzle = nullptr;
     platePuzzle = nullptr;
+    mirrorPuzzle = nullptr;
+    dialPuzzle = nullptr;
+    treasureLock = nullptr;
+    darkPuzzle = nullptr;
 
     delete sigil;
     sigil = nullptr;
@@ -747,6 +952,7 @@ void Level::unloadLevel()
     walls.clear();
     hazards.clear();
     tileSpikes.clear();
+    patrollers.clear();
 
     delete tileMap;
     tileMap = nullptr;
@@ -760,6 +966,7 @@ void Level::unloadLevel()
     cannonFxRemaining = 0.0;
     area1IntroShown = false;
     area2IntroShown = false;
+    corridorIntroShown = false;
     gateIntroShown = false;
 }
 
