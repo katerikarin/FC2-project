@@ -667,6 +667,10 @@ void Level::checkDialogueTriggers()
 {
     if (tileMap == nullptr || explorerA == nullptr || explorerB == nullptr)
         return;
+    if (currentLevel == 4) {
+        checkLevel4Dialogue();
+        return;
+    }
     if (currentLevel != 1)
         return;
 
@@ -731,7 +735,13 @@ void Level::showSigilLetter(int clueId)
 
 void Level::requestClue()
 {
-    if (tileMap == nullptr || currentLevel != 1)
+    if (tileMap == nullptr)
+        return;
+    if (currentLevel == 4) {
+        requestClueLevel4();
+        return;
+    }
+    if (currentLevel != 1)
         return;
 
     if (!entranceOpen) {
@@ -767,4 +777,60 @@ void Level::requestClue()
             },
             QStringLiteral("CLUE — EXIT"));
     }
+}
+
+// level 4 messages: one at the start, one when they reach the dial chamber, one at the gate
+void Level::checkLevel4Dialogue()
+{
+    if (!area1IntroShown) {
+        area1IntroShown = true;
+        QStringList pages;
+        pages.append("The Ruined Tower. Old mirrors stand in the hall and three crystals glow with Unown letters.");
+        pages.append("A carving on the floor says: Light the crystal of the third seal.\nThe seals you carry are the letters in the top bar.");
+        pages.append("Trainer 1: stand on the golden lens and press [E] to shine Flash.\nTrainer 2: step on the round switch under a mirror to turn it.");
+        emit dialogueRequested(pages, "AREA 1 - MIRROR HALL");
+        return;
+    }
+
+    QPoint cellA = explorerA->gridCell();
+    QPoint cellB = explorerB->gridCell();
+
+    // the dial chamber starts above row 14 (the rock entrance)
+    if (entranceOpen && !area2IntroShown && (cellA.y() <= 13 || cellB.y() <= 13)) {
+        area2IntroShown = true;
+        QStringList pages;
+        pages.append("Three stone dials guard the top of the tower.\nStepping on a dial turns it to the next letter.");
+        pages.append("The carving reads: Speak the first three seals in the order they were found.\nThen both trainers stand on the golden plates together. A wrong word wakes the spikes.");
+        emit dialogueRequested(pages, "AREA 2 - DIAL CHAMBER");
+        return;
+    }
+
+    bool nearGateA = (cellA.y() <= 4 && cellA.x() >= 5 && cellA.x() <= 9);
+    bool nearGateB = (cellB.y() <= 4 && cellB.x() >= 5 && cellB.x() <= 9);
+    if (!gateIntroShown && gateWeakened && !gateCleared && (nearGateA || nearGateB)) {
+        gateIntroShown = true;
+        QStringList pages;
+        pages.append("Sigil 4 cracked the boulders at the top of the tower!\nFace Trainer 2 up at the boulders and press [Enter] for Water Cannon.");
+        emit dialogueRequested(pages, "BOULDER GATE");
+    }
+}
+
+// what the H key says in level 4, depending on how far the players are
+void Level::requestClueLevel4()
+{
+    QString text;
+    if (!entranceOpen)
+        text = "Trainer 2 turns the mirrors on the round switches, Trainer 1 shines Flash from the lens.\nThe beam has to reach the crystal with the letter of your third sigil (top bar).";
+    else if (dialPuzzle != nullptr && !dialPuzzle->isSolved())
+        text = "Step on a dial to turn it. Make the dials read your first three sigil letters in order,\nthen stand on both golden plates at the same time.";
+    else if (!gateWeakened && !gateCleared)
+        text = "Sigil 4 appeared between the golden plates, go pick it up!";
+    else if (!gateCleared)
+        text = "The boulder gate is weakened! Move Trainer 2 under the gate,\nface Up, and press [Enter] to clear it with Water Cannon.";
+    else
+        text = "The way is clear! Walk both Trainers into the exit at the top of the tower.";
+
+    QStringList pages;
+    pages.append(text);
+    emit dialogueRequested(pages, "CLUE - LEVEL 4");
 }

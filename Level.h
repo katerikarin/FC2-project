@@ -116,6 +116,8 @@ private:
     Sigil* sigil;
 
     void checkDialogueTriggers();
+    void checkLevel4Dialogue();
+    void requestClueLevel4();
 
     // which level is loaded right now, and the puzzles of each level
     int currentLevel = 1;
