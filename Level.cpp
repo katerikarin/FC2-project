@@ -24,6 +24,8 @@ Level::Level(QGraphicsScene* scene, QObject* parent) : QObject(parent)
 
 void Level::loadLevel(int levelNumber)
 {
+    unloadLevel();
+
     if (useLegacyWorld) {
         world = new World(scene);
         QList<QRectF> solids = world->solidRects();
@@ -55,8 +57,8 @@ void Level::loadLevel(int levelNumber)
         // the two explorers start in the bottom left
         explorerA = new Explorer(QColor("#3fae5a"), 80, 690, Config::MaxHp);
         explorerB = new Explorer(QColor("#3f7fd6"), 140, 690, Config::MaxHp);
-        explorerA->setSpriteSheet(QStringLiteral(":/sprites/explorer_a.png"));
-        explorerB->setSpriteSheet(QStringLiteral(":/sprites/explorer_b.png"));
+        explorerA->setSpriteSheet(QStringLiteral(":/sprites/trainer1.png"));
+        explorerB->setSpriteSheet(QStringLiteral(":/sprites/trainer2.png"));
         scene->addItem(explorerA);
         scene->addItem(explorerB);
 

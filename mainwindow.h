@@ -11,10 +11,14 @@
 #include <QMouseEvent>
 #include <QKeyEvent>
 #include <QResizeEvent>
+
 #include "HUDWidget.h"
 #include "Level.h"
 #include "DialogueBox.h"
 #include "TitleScreen.h"
+#include "SaveManager.h"
+#include "SaveSelectWidget.h"
+#include "LevelSelectWidget.h"
 
 QT_BEGIN_NAMESPACE
 namespace Ui { class MainWindow; }
@@ -143,6 +147,13 @@ private:
 
     // ---- the current level (explorers, walls, exit)
     Level* level = nullptr;
+
+    // --- Widget ptrs & slot tracking
+
+    SaveSelectWidget*  saveSelectWidget  = nullptr;
+    LevelSelectWidget* levelSelectWidget = nullptr;
+    int activeSaveSlot = 1;
+    double levelElapsedSec = 0.0;
 };
 
 #endif // MAINWINDOW_H
