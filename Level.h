@@ -21,6 +21,7 @@
 #include "LetterDialPuzzle.h"
 #include "PatrolHazard.h"
 #include "DarkPathPuzzle.h"
+#include "StrengthPuzzle.h"
 
 // Holds everything inside one level: the two explorers, the walls, the exit and the puzzles.
 // MainWindow calls update() every game tick and reset() when the level restarts.
@@ -66,6 +67,9 @@ private slots:
     void showSigilLetter(int clueId);
     void onPuzzleMistake();
     void onMirrorTimeUp();
+    void onGotMachop();
+    void onBouldersReset();
+    void openTowerExit();
 
 private:
     QGraphicsRectItem* addWall(int x, int y, int w, int h);
@@ -84,6 +88,7 @@ private:
     LetterDialPuzzle* dialPuzzle = nullptr;
     LetterDialPuzzle* treasureLock = nullptr;
     DarkPathPuzzle* darkPuzzle = nullptr;
+    StrengthPuzzle* strengthPuzzle = nullptr;
     QList<TileSpikeHazard*> tileSpikes;
     QList<PatrolHazard*> patrollers;    // moving hazards, they start on P in the map
 
@@ -138,6 +143,7 @@ private:
     bool area1IntroShown = false;
     bool area2IntroShown = false;
     bool corridorIntroShown = false;
+    bool boulderIntroShown = false;
     bool gateIntroShown = false;
 };
 
