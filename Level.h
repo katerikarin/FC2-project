@@ -11,8 +11,8 @@
 #include "Explorer.h"
 #include "Puzzle.h"
 #include "Sigil.h"
-#include "Hazard.h"
-#include "World.h"
+#include "hazard.h"
+#include "world.h"
 #include "TileMap.h"
 #include <QGraphicsPixmapItem>
 #include "SteppingStonePuzzle.h"

@@ -1,4 +1,4 @@
-#include "Hazard.h"
+#include "hazard.h"
 #include <QPainter>
 #include <QPolygonF>
 
