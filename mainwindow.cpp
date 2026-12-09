@@ -36,6 +36,12 @@ MainWindow::MainWindow(QWidget *parent)
     setupHud();
     setupOverlayBanner();
     setupDialogueBox();
+    titleScreen = new TitleScreen(scene, view, level, this);
+    connect(titleScreen, &TitleScreen::startRequested, this, [this]() {
+        if (state == GameState::Title) {
+            setState(GameState::SaveSelect);
+        }
+    });
     setupTimers();
 
     updateOverlayLayout();
@@ -124,6 +130,10 @@ void MainWindow::updateViewportScale() {
     const int scaleY = availH / Config::LogicalViewH;
     const int intScale = qMax(1, qMin(scaleX, scaleY));
     view->setTransform(QTransform::fromScale(intScale, intScale));
+
+    const double zoom = (state == GameState::Title) ? TitleScreen::ShowcaseZoom : 1.0;
+    const double finalScale = intScale * zoom;
+    view->setTransform(QTransform::fromScale(finalScale, finalScale));
 }
 
 void MainWindow::updateCamera() {
@@ -164,6 +174,9 @@ void MainWindow::updateOverlayLayout() {
         dialogueBox->setGeometry(marginX, height() - boxH - 16, width() - marginX * 2, boxH);
         dialogueBox->raise();
     }
+    if (titleScreen) {
+        titleScreen->syncLayout(QRect(0, 0, width(), height()));
+    }
 }
 
 void MainWindow::showBanner(const QString& text) {
@@ -193,15 +206,32 @@ void MainWindow::setState(GameState newState) {
 }
 
 void MainWindow::enterTitle() {
-    gameLoopTimer->stop();
     transitionTimer->stop();
-    hud->setLevelText(levelTitle(1));
-    showBanner("RUINS OF THE UNOWN\n\nClick Anywhere to Start Level 1");
+    overlayBanner->hide();
+    hud->hide();
+    titleScreen->startShowcase();
+    updateViewportScale();
+    frameClock.restart();
+    gameLoopTimer->start(Config::TickMs);
+}
+
+void MainWindow::enterSaveSelect() {
+    // TODO (next step): show SaveSelectWidget; when slot chosen -> setState(GameState::LevelSelect)
+    setState(GameState::LevelSelect);
+}
+
+void MainWindow::enterLevelSelect() {
+    // TODO (next step): show LevelSelectWidget (1st click = outline + move trainer icons,
+    // 2nd/double-click = startLevel(n)). Temporary pass-through to Level 1 for now:
+    startLevel(1);
 }
 
 void MainWindow::enterPlaying() {
+    titleScreen->stopShowcase();
     transitionTimer->stop();
     overlayBanner->hide();
+    hud->show();
+    updateViewportScale(); // restore crisp 1.0x gameplay zoom
     frameClock.restart();
     gameLoopTimer->start(Config::TickMs);
 }
@@ -309,6 +339,12 @@ void MainWindow::keyReleaseEvent(QKeyEvent* event) {
 // ========================================================================
 
 void MainWindow::onGameTick() {
+    const double dt = frameClock.restart() / 1000.0;
+    if (state == GameState::Title) {
+        titleScreen->update(dt);
+        return;
+    }
+
     if (state != GameState::Playing) return;
 
     if (dialogueBox && dialogueBox->isActive()) {
@@ -316,7 +352,6 @@ void MainWindow::onGameTick() {
         return;
     }
 
-    const double dt = frameClock.restart() / 1000.0;
     level->update(dt);
     updateCamera();
 

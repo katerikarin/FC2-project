@@ -46,6 +46,9 @@ public:
     int mapPixelWidth() const;
     int mapPixelHeight() const;
 
+    void unloadLevel();
+    void randomizeDemoConfig();
+
 signals:
     void clueCollected(int clueId);
     void dialogueRequested(const QStringList& pages, const QString& speaker = QString());

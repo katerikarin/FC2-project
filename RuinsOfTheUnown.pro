@@ -18,6 +18,7 @@ SOURCES += \
     Sigil.cpp \
     SteppingStonePuzzle.cpp \
     TileMap.cpp \
+    TitleScreen.cpp \
     hazard.cpp \
     world.cpp \
     main.cpp \
@@ -35,6 +36,7 @@ HEADERS += \
     Sigil.h \
     SteppingStonePuzzle.h \
     TileMap.h \
+    TitleScreen.h \
     hazard.h \
     world.h \
     mainwindow.h

@@ -14,6 +14,7 @@
 #include "HUDWidget.h"
 #include "Level.h"
 #include "DialogueBox.h"
+#include "TitleScreen.h"
 
 QT_BEGIN_NAMESPACE
 namespace Ui { class MainWindow; }
@@ -24,9 +25,12 @@ QT_END_NAMESPACE
 //          (Title can be renamed MainMenu once the menu exists).
 enum class GameState {
     Title,
+    SaveSelect,     // Next step: SaveSelectWidget
+    LevelSelect,    // Next step: LevelSelectWidget (1st click preview, 2nd/double-click confirm)
     Playing,
     LevelComplete,
-    NextLevelStub      // M2 TODO: delete once Level 2 exists
+    NextLevelStub,  // keep while only Level 1 exists; replace with Victory once Level 5 is added
+    Victory         // Final click-to-exit screen
 };
 
 // ============================= GAME CONSTANTS ===========================
@@ -94,6 +98,8 @@ private:
     // ===================== 2. STATE MACHINE =============================
     void setState(GameState newState);
     void enterTitle();
+    void enterSaveSelect();    // <-- add this
+    void enterLevelSelect();   // <-- add this
     void enterPlaying();
     void enterLevelComplete();
     void enterNextLevelStub();
@@ -122,6 +128,7 @@ private:
     QGraphicsView*  view = nullptr;
     HUDWidget*      hud;
     QLabel*         overlayBanner;   // mouse-transparent; M2 menus need a separate container
+    TitleScreen*    titleScreen = nullptr; // <-- add this
 
     // ---- Timing
     QTimer*       gameLoopTimer;
