@@ -11,8 +11,8 @@
 #include "Explorer.h"
 #include "Puzzle.h"
 #include "Sigil.h"
-#include "Hazard.h"
-#include "World.h"
+#include "hazard.h"
+#include "world.h"
 #include "TileMap.h"
 #include <QGraphicsPixmapItem>
 #include "SteppingStonePuzzle.h"
@@ -29,7 +29,7 @@ class Level : public QObject
     Q_OBJECT
 
 public:
-    Level(QGraphicsScene* scene, QObject* parent = nullptr);
+    Level(QGraphicsScene* scene, QObject* parent = nullptr, const QString& configDirectory = QString());
 
     void loadLevel(int levelNumber);
     void update();
@@ -130,6 +130,7 @@ private:
     void requestClueLevel4();
 
     // which level is loaded right now, and the puzzles of each level
+    QString configDirectory;
     int currentLevel = 1;
     void buildLevel1Puzzles();
     void buildLevel4Puzzles();

@@ -11,6 +11,7 @@ SOURCES += \
     DarkPathPuzzle.cpp \
     DialogueBox.cpp \
     Explorer.cpp \
+    SpawnHealthSettings.cpp \
     HUDWidget.cpp \
     Level.cpp \
     LetterDialPuzzle.cpp \
@@ -37,6 +38,7 @@ HEADERS += \
     DarkPathPuzzle.h \
     DialogueBox.h \
     Explorer.h \
+    SpawnHealthSettings.h \
     HUDWidget.h \
     Level.h \
     LetterDialPuzzle.h \
