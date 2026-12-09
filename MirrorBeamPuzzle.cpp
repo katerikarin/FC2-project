@@ -13,6 +13,7 @@ MirrorBeamPuzzle::MirrorBeamPuzzle(QGraphicsScene* scene, TileMap* map, QString 
     this->answer = answer;
     lastCellB = QPoint(-1, -1);
     beamTicks = 0;
+    timerTicks = 0;
 
     int t = TileMap::TileSize;
 
@@ -67,6 +68,28 @@ MirrorBeamPuzzle::MirrorBeamPuzzle(QGraphicsScene* scene, TileMap* map, QString 
         button->setZValue(1);
         scene->addItem(button);
     }
+
+    // the mirrors are chained in the order of the list: a switch turns its own mirror
+    // and the next one on the chain, the chain is drawn on the floor so the players can see it
+    for (int i = 0; i + 1 < mirrorCells.size(); i++) {
+        QGraphicsLineItem* chain = new QGraphicsLineItem(mirrorCells[i].x() * t + t / 2, mirrorCells[i].y() * t + t / 2,
+                                                         mirrorCells[i + 1].x() * t + t / 2, mirrorCells[i + 1].y() * t + t / 2);
+        chain->setPen(QPen(QColor("#b08d57"), 2, Qt::DashLine));
+        chain->setZValue(0.8);
+        scene->addItem(chain);
+    }
+
+    // the seconds left are shown above the lens
+    timerText = new QGraphicsSimpleTextItem("");
+    QFont timerFont;
+    timerFont.setBold(true);
+    timerFont.setPixelSize(14);
+    timerText->setFont(timerFont);
+    timerText->setBrush(QBrush(QColor("#fff59d")));
+    timerText->setPen(QPen(QColor("#3a2a00"), 1));
+    timerText->setPos(lensCell.x() * t + 4, (lensCell.y() - 1) * t + 4);
+    timerText->setZValue(13);
+    scene->addItem(timerText);
 
     // crystals, each one has an Unown letter on it
     crystalCells = map->cellsWith('C');
@@ -123,6 +146,16 @@ void MirrorBeamPuzzle::update(Explorer* a, Explorer* b)
     if (isSolved())
         return;
 
+    // after the first turn there are 20 seconds, then the mirrors slide back
+    if (timerTicks > 0) {
+        timerTicks--;
+        timerText->setText(QString::number((timerTicks * 16 + 999) / 1000));   // seconds left, rounded up
+        if (timerTicks == 0) {
+            resetMirrors();
+            emit timeUp();
+        }
+    }
+
     // only trainer 2 can turn the mirrors, and only when he finishes a step
     if (b->isMoving())
         return;
@@ -135,7 +168,24 @@ void MirrorBeamPuzzle::update(Explorer* a, Explorer* b)
     if (i != -1) {
         mirrorSlash[i] = !mirrorSlash[i];
         drawMirror(i);
+        // the next mirror on the chain turns too
+        if (i + 1 < mirrorCells.size()) {
+            mirrorSlash[i + 1] = !mirrorSlash[i + 1];
+            drawMirror(i + 1);
+        }
+        if (timerTicks == 0)
+            timerTicks = 20 * 1000 / 16;   // 20 seconds of 16 ms ticks
     }
+}
+
+// the mirrors go back to how they were at the start and the clock stops
+void MirrorBeamPuzzle::resetMirrors()
+{
+    mirrorSlash = startSlash;
+    for (int i = 0; i < mirrorCells.size(); i++)
+        drawMirror(i);
+    timerTicks = 0;
+    timerText->setText("");
 }
 
 bool MirrorBeamPuzzle::fireBeam(Explorer* a)
@@ -197,14 +247,14 @@ bool MirrorBeamPuzzle::fireBeam(Explorer* a)
     if (hitCrystal != -1) {
         if (crystalLetters.mid(hitCrystal, 1) == answer) {
             crystalItems[hitCrystal]->setBrush(QBrush(QColor("#fff59d")));
+            timerTicks = 0;
+            timerText->setText("");
             markSolved();
         } else {
             // wrong crystal: it turns red, the mirrors go back to the start
             // and the level punishes the players
             crystalItems[hitCrystal]->setBrush(QBrush(QColor("#e74c3c")));
-            mirrorSlash = startSlash;
-            for (int i = 0; i < mirrorCells.size(); i++)
-                drawMirror(i);
+            resetMirrors();
             emit wrongCrystal();
         }
     }
@@ -235,9 +285,7 @@ void MirrorBeamPuzzle::reset()
     beamTicks = 0;
     solvedFlag = false;
     lastCellB = QPoint(-1, -1);
-    mirrorSlash = startSlash;
-    for (int i = 0; i < mirrorCells.size(); i++)
-        drawMirror(i);
+    resetMirrors();
     for (int i = 0; i < crystalItems.size(); i++)
         crystalItems[i]->setBrush(QBrush(QColor("#6fd6ff")));
 }

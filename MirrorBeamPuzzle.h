@@ -17,6 +17,8 @@
 // Trainer 1 stands on the lens (Z in the map) and uses Flash, the beam goes right from the lens
 // and bounces off the mirrors (/ and \ in the map).
 // Trainer 2 turns a mirror by stepping on the switch tile right under it.
+// The mirrors are chained: a switch also turns the next mirror on the chain.
+// After the first turn there are 20 seconds, then the mirrors slide back (timeUp()).
 // The beam has to hit the crystal (C in the map) that has the right letter.
 class MirrorBeamPuzzle : public Puzzle
 {
@@ -33,9 +35,11 @@ public:
 
 signals:
     void wrongCrystal();
+    void timeUp();
 
 private:
     void drawMirror(int i);
+    void resetMirrors();
     void addBeamLine(QPointF from, QPointF to);
     void hideBeam();
 
@@ -59,6 +63,9 @@ private:
 
     QList<QGraphicsLineItem*> beamLines;
     int beamTicks;                // how many more game ticks the beam stays on screen
+
+    int timerTicks;               // time left after the first mirror turns, 0 = not counting
+    QGraphicsSimpleTextItem* timerText;
 };
 
 #endif // MIRRORBEAMPUZZLE_H

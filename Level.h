@@ -64,6 +64,7 @@ private slots:
     void onWrongPlateTriggered();
     void showSigilLetter(int clueId);
     void onPuzzleMistake();
+    void onMirrorTimeUp();
 
 private:
     QGraphicsRectItem* addWall(int x, int y, int w, int h);

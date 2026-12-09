@@ -215,6 +215,7 @@ void Level::buildLevel4Puzzles()
     mirrorPuzzle = new MirrorBeamPuzzle(scene, tileMap, "OGL", "L", this);
     puzzles.append(mirrorPuzzle);
     connect(mirrorPuzzle, &MirrorBeamPuzzle::wrongCrystal, this, &Level::onPuzzleMistake);
+    connect(mirrorPuzzle, &MirrorBeamPuzzle::timeUp, this, &Level::onMirrorTimeUp);
     connect(mirrorPuzzle, &Puzzle::solved, this, &Level::openEntrance);
 
     // Area 2: the dial chamber. The three dials have to spell G O L (the letters of
@@ -618,6 +619,14 @@ void Level::weakenGate()
     }
 }
 
+// the 20 seconds of the mirror hall ran out, the mirrors already slid back
+void Level::onMirrorTimeUp()
+{
+    QStringList pages;
+    pages.append("Too slow! The mirrors slid back to where they started.\nThe clock starts again when a mirror turns.");
+    emit dialogueRequested(pages, "MIRROR HALL");
+}
+
 // level 5: the treasure lock opens the vault, no water cannon needed
 void Level::openTreasure()
 {
@@ -847,6 +856,7 @@ void Level::checkLevel4Dialogue()
         pages.append("The Ruined Tower. Old mirrors stand in the hall and three crystals glow with Unown letters.");
         pages.append("A carving on the floor says: Light the crystal of the third seal.\nThe seals you carry are the letters in the top bar.");
         pages.append("Trainer 1: stand on the golden lens and press [E] to shine Flash.\nTrainer 2: step on the round switch under a mirror to turn it.");
+        pages.append("The mirrors are chained together. A switch turns its own mirror AND the next one on the chain.\nAfter the first turn you have 20 seconds before they slide back.");
         emit dialogueRequested(pages, "AREA 1 - MIRROR HALL");
         return;
     }
@@ -879,7 +889,7 @@ void Level::requestClueLevel4()
 {
     QString text;
     if (!entranceOpen)
-        text = "Trainer 2 turns the mirrors on the round switches, Trainer 1 shines Flash from the lens.\nThe beam has to reach the crystal with the letter of your third sigil (top bar).";
+        text = "A switch turns its mirror and the next one on the chain, so not every switch is needed.\nThe beam from the lens has to reach the crystal with the letter of your third sigil (top bar).";
     else if (dialPuzzle != nullptr && !dialPuzzle->isSolved())
         text = "Each dial also turns the one on its right. Set the first dial, then the second, then the third,\nuntil they read your first three sigil letters. Then both stand on the golden plates.";
     else if (!gateWeakened && !gateCleared)
