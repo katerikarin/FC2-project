@@ -47,6 +47,15 @@ void Explorer::setGridPosition(int col, int row)
     setPos(startX, startY);
 }
 
+void Explorer::placeAt(int col, int row)
+{
+    currentCell = QPoint(col, row);
+    targetCell = currentCell;
+    movingStep = false;
+    stepProgress = 0.0;
+    setPos(col * tilePx, row * tilePx);
+}
+
 void Explorer::setFacing(Facing dir)
 {
     if (facing != dir) {

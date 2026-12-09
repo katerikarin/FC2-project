@@ -8,6 +8,7 @@ CONFIG += c++17
 
 SOURCES += \
     AltarPuzzle.cpp \
+    DarkPathPuzzle.cpp \
     DialogueBox.cpp \
     Explorer.cpp \
     HUDWidget.cpp \
@@ -32,6 +33,7 @@ SOURCES += \
 
 HEADERS += \
     AltarPuzzle.h \
+    DarkPathPuzzle.h \
     DialogueBox.h \
     Explorer.h \
     HUDWidget.h \

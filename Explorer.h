@@ -20,6 +20,8 @@ public:
 
     // Grid-based movement with smooth visual interpolation
     void setGridPosition(int col, int row);
+    // moves to a cell but keeps the start cell (for puzzles that send you back)
+    void placeAt(int col, int row);
     QPoint gridCell() const { return currentCell; }
     QPoint destinationCell() const { return targetCell; }
     QRectF bodyRect() const { return QRectF(pos(), QSizeF(tilePx, tilePx)); }
