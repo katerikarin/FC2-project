@@ -116,7 +116,7 @@ void PressurePlatePuzzle::update(Explorer* a, Explorer* b)
         if (b->isMoving())
             return;
 
-        const QPointF centerB = b->sceneBoundingRect().center();
+        const QPointF centerB = b->bodyRect().center();
         char currentPlate = 0;
         for (char id : {'a', 'b', 'c', 'd', 'e'}) {
             if (m_plateRects.value(id).contains(centerB)) {
@@ -168,8 +168,8 @@ void PressurePlatePuzzle::update(Explorer* a, Explorer* b)
     }
 
     // Phase 2: Two large final pressure plates (both players hold simultaneously for ~3 s)
-    const QPointF centerA = a->sceneBoundingRect().center();
-    const QPointF centerB = b->sceneBoundingRect().center();
+    const QPointF centerA = a->bodyRect().center();
+    const QPointF centerB = b->bodyRect().center();
 
     const bool onFinalA = m_finalRectA.contains(centerA) || m_finalRectA.contains(centerB);
     const bool onFinalB = m_finalRectB.contains(centerA) || m_finalRectB.contains(centerB);

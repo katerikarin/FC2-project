@@ -210,5 +210,5 @@ void Explorer::paint(QPainter* painter, const QStyleOptionGraphicsItem* option, 
     const int cellWidth = 24;
     const int cellHeight = 28;
     const QRect source(frame * cellWidth, int(facing) * cellHeight, cellWidth, cellHeight);
-    painter->drawPixmap(QRect(2, 0, cellWidth, cellHeight), spriteSheet, source);
+    painter->drawPixmap(QRect(0, tilePx - cellHeight, cellWidth, cellHeight), spriteSheet, source);
 }
