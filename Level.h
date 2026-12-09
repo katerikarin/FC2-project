@@ -21,6 +21,11 @@
 #include "LetterDialPuzzle.h"
 #include "PatrolHazard.h"
 #include "DarkPathPuzzle.h"
+#include "ForestSpringPuzzle.h"
+#include "BasinPuzzle.h"
+#include "TideHazard.h"
+#include "TideCrossingPuzzle.h"
+#include "StrengthPuzzle.h"
 
 // Holds everything inside one level: the two explorers, the walls, the exit and the puzzles.
 // MainWindow calls update() every game tick and reset() when the level restarts.
@@ -66,6 +71,13 @@ private slots:
     void showSigilLetter(int clueId);
     void onPuzzleMistake();
     void onMirrorTimeUp();
+    void onBasinsFilled();
+    void onWrongBasin();
+    void onPumpIsOff();
+    void onTideSettled();
+    void onGotMachop();
+    void onBouldersReset();
+    void openTowerExit();
 
 private:
     QGraphicsRectItem* addWall(int x, int y, int w, int h);
@@ -84,6 +96,11 @@ private:
     LetterDialPuzzle* dialPuzzle = nullptr;
     LetterDialPuzzle* treasureLock = nullptr;
     DarkPathPuzzle* darkPuzzle = nullptr;
+    ForestSpringPuzzle* forestPuzzle = nullptr;
+    BasinPuzzle* basinPuzzle = nullptr;           // level 3: pump hall
+    TideCrossingPuzzle* tidePuzzle = nullptr;     // level 3: tidal channel
+    QList<TideHazard*> tides;                     // level 3: the flooding water
+    StrengthPuzzle* strengthPuzzle = nullptr;
     QList<TileSpikeHazard*> tileSpikes;
     QList<PatrolHazard*> patrollers;    // moving hazards, they start on P in the map
 
@@ -126,6 +143,10 @@ private:
     Sigil* sigil;
 
     void checkDialogueTriggers();
+    void checkLevel2Dialogue();
+    void requestClueLevel2();
+    void checkLevel3Dialogue();
+    void requestClueLevel3();
     void checkLevel4Dialogue();
     void requestClueLevel4();
 
@@ -133,13 +154,17 @@ private:
     QString configDirectory;
     int currentLevel = 1;
     void buildLevel1Puzzles();
+    void buildLevel2Puzzles();
+    void buildLevel3Puzzles();
     void buildLevel4Puzzles();
     void buildLevel5Puzzles();
 
     bool area1IntroShown = false;
     bool area2IntroShown = false;
     bool corridorIntroShown = false;
+    bool boulderIntroShown = false;
     bool gateIntroShown = false;
+    bool pumpHintShown = false;     // level 3: the 'pump is off' message only shows once
 };
 
 #endif // LEVEL_H

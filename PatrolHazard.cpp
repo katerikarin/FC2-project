@@ -46,6 +46,25 @@ void PatrolHazard::paint(QPainter* painter, const QStyleOptionGraphicsItem* opti
     Q_UNUSED(widget);
     int t = TileMap::TileSize;
 
+    if (waterLook) {
+        // blue dome, red eyes and wavy tentacles that sway while it floats
+        painter->setRenderHint(QPainter::Antialiasing);
+        painter->setPen(QPen(QColor("#1b4b7a"), 2));
+        painter->setBrush(flashing() ? QColor("#c0392b") : QColor("#4aa3e8"));
+        painter->drawChord(2, 3, t - 4, t - 6, 0, 180 * 16);
+        painter->setPen(QPen(QColor("#2f78b8"), 2));
+        int sway = (int(x()) / 4) % 2 == 0 ? 1 : -1;
+        for (int i = 0; i < 4; i++) {
+            int tx = 5 + i * 5;
+            painter->drawLine(tx, t / 2 + 1, tx + sway * (i % 2 == 0 ? 2 : -2), t - 3);
+        }
+        painter->setPen(Qt::NoPen);
+        painter->setBrush(QColor("#d8362f"));
+        painter->drawEllipse(7, 8, 3, 3);
+        painter->drawEllipse(14, 8, 3, 3);
+        return;
+    }
+
     if (flashing())
         painter->setBrush(QColor("#c0392b"));
     else

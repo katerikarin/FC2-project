@@ -89,7 +89,10 @@ void Level::loadLevel(int levelNumber)
         QString tileStyle = "";
         if (levelNumber == 4)
             tileStyle = "tower_";
-        tileMap = new TileMap(scene, QString(":/maps/level%1.txt").arg(levelNumber), tileStyle);
+        QString mapStyle = tileStyle;
+        if (levelNumber == 2)
+            mapStyle = "forest_";
+        tileMap = new TileMap(scene, QString(":/maps/level%1.txt").arg(levelNumber), mapStyle);
         QList<QRectF> solids = tileMap->solidRects(entranceOpen, gateCleared);
         for (int i = 0; i < solids.size(); i++)
             addSolid(solids[i]);
@@ -158,6 +161,7 @@ void Level::loadLevel(int levelNumber)
         QList<QPoint> patrolCells = tileMap->cellsWith('P');
         for (int i = 0; i < patrolCells.size(); i++) {
             PatrolHazard* patroller = new PatrolHazard(tileMap, patrolCells[i]);
+            patroller->setWaterLook(levelNumber == 3);   // level 3 is flooded, so a water creature patrols
             patrollers.append(patroller);
             hazards.append(patroller);
             scene->addItem(patroller);
@@ -171,6 +175,10 @@ void Level::loadLevel(int levelNumber)
         // the puzzles are different in every level
         if (levelNumber == 1)
             buildLevel1Puzzles();
+        else if (levelNumber == 2)
+            buildLevel2Puzzles();
+        else if (levelNumber == 3)
+            buildLevel3Puzzles();
         else if (levelNumber == 4)
             buildLevel4Puzzles();
         else if (levelNumber == 5)
@@ -229,6 +237,83 @@ void Level::buildLevel1Puzzles()
     connect(platePuzzle, &Puzzle::solved, sigil, &Sigil::appear);
 }
 
+// Level 2: cooperate at the spring, then use the earlier sigil's letter.
+void Level::buildLevel2Puzzles()
+{
+    QList<QPoint> seals = tileMap->cellsWith('F');
+    QList<QPoint> roots = tileMap->cellsWith('J');
+    if (seals.size() != 1 || roots.size() != 1)
+        return;
+
+    forestPuzzle = new ForestSpringPuzzle(scene, seals[0], roots[0], this);
+    puzzles.append(forestPuzzle);
+    connect(forestPuzzle, &Puzzle::solved, this, &Level::openEntrance);
+
+    // One shared dial uses the actual letter from Sigil 1, not a duplicate constant.
+    dialPuzzle = new LetterDialPuzzle(scene, tileMap->cellsWith('K'), Sigil::letterFor(1),
+                                      tileMap->finalPlateRectA(), tileMap->finalPlateRectB(), this);
+    puzzles.append(dialPuzzle);
+    connect(dialPuzzle, &LetterDialPuzzle::wrongWord, this, &Level::onPuzzleMistake);
+    connect(dialPuzzle, &Puzzle::solved, sigil, &Sigil::appear);
+  // One shared dial uses the actual letter from Sigil 1, not a duplicate constant.
+    dialPuzzle = new LetterDialPuzzle(scene, tileMap->cellsWith('K'), Sigil::letterFor(1),
+                                      tileMap->finalPlateRectA(), tileMap->finalPlateRectB(), this);
+    puzzles.append(dialPuzzle);
+    connect(dialPuzzle, &LetterDialPuzzle::wrongWord, this, &Level::onPuzzleMistake);
+    connect(dialPuzzle, &Puzzle::solved, sigil, &Sigil::appear);
+}
+  
+// level 3 (flooded route): the pump hall, then the tidal channel
+void Level::buildLevel3Puzzles()
+{
+    // shallow puddles on the floor, only for looks (W in the map)
+    QList<QPoint> puddles = tileMap->cellsWith('W');
+    for (int i = 0; i < puddles.size(); i++) {
+        QGraphicsEllipseItem* puddle = new QGraphicsEllipseItem(2, 6, TileMap::TileSize - 4, TileMap::TileSize - 12);
+        puddle->setPos(puddles[i].x() * TileMap::TileSize, puddles[i].y() * TileMap::TileSize);
+        puddle->setBrush(QBrush(QColor(110, 190, 225, 150)));
+        puddle->setPen(QPen(Qt::NoPen));
+        puddle->setZValue(0.8);
+        scene->addItem(puddle);
+    }
+
+    // Area 1: the pump hall. The basins have to be filled in the order of sigil 1 then sigil 2
+    // (the letters G and O from the top bar). The four basins are carved O, A, G, E from left to right.
+    QString answer = Sigil::letterFor(1) + Sigil::letterFor(2);
+    basinPuzzle = new BasinPuzzle(scene, tileMap, "OAGE", answer, this);
+    puzzles.append(basinPuzzle);
+    connect(basinPuzzle, &BasinPuzzle::wrongBasin, this, &Level::onWrongBasin);
+    connect(basinPuzzle, &BasinPuzzle::pumpIsOff, this, &Level::onPumpIsOff);
+    connect(basinPuzzle, &Puzzle::solved, this, &Level::onBasinsFilled);
+
+    // Area 2: the tidal channel. One band of water covers the T cells, trainers swept away land
+    // on the row under it. Flash on the moon stone holds the tide back while both trainers cross.
+    QList<QPoint> water = tileMap->cellsWith('T');
+    if (water.size() == 0)
+        return;
+    int minCol = water[0].x();
+    int maxCol = water[0].x();
+    int minRow = water[0].y();
+    int maxRow = water[0].y();
+    for (int i = 1; i < water.size(); i++) {
+        minCol = qMin(minCol, water[i].x());
+        maxCol = qMax(maxCol, water[i].x());
+        minRow = qMin(minRow, water[i].y());
+        maxRow = qMax(maxRow, water[i].y());
+    }
+    int t = TileMap::TileSize;
+    QRectF band(minCol * t, minRow * t, (maxCol - minCol + 1) * t, (maxRow - minRow + 1) * t);
+    TideHazard* tide = new TideHazard(band, maxRow + 1);
+    tides.append(tide);
+    hazards.append(tide);
+    scene->addItem(tide);
+
+    tidePuzzle = new TideCrossingPuzzle(scene, tileMap, tide, this);
+    puzzles.append(tidePuzzle);
+    connect(tidePuzzle, &Puzzle::solved, sigil, &Sigil::appear);
+    connect(tidePuzzle, &Puzzle::solved, this, &Level::onTideSettled);
+}
+
 // level 4 (ruined tower): mirror hall then the letter dials
 void Level::buildLevel4Puzzles()
 {
@@ -246,13 +331,23 @@ void Level::buildLevel4Puzzles()
 
     // Area 3: the dial chamber. The three dials have to spell G O L (the letters of
     // sigils 1, 2 and 3 in order), then both trainers stand on the golden plates.
-    // That makes Sigil 4 appear.
+    // That makes a Poke Ball with Machop appear for Trainer 2.
     dialPuzzle = new LetterDialPuzzle(scene, tileMap->cellsWith('K'), "GOL",
                                       tileMap->finalPlateRectA(), tileMap->finalPlateRectB(), this);
     dialPuzzle->setLinked(true);   // turning a dial also turns the one on its right
     puzzles.append(dialPuzzle);
     connect(dialPuzzle, &LetterDialPuzzle::wrongWord, this, &Level::onPuzzleMistake);
-    connect(dialPuzzle, &Puzzle::solved, sigil, &Sigil::appear);
+
+    // Area 4: the boulder room. Trainer 2 pushes the boulders into the holes with Machop's
+    // Strength. The Master Ball behind them is this level's clue (it counts as sigil 4, letter D)
+    strengthPuzzle = new StrengthPuzzle(scene, tileMap, this);
+    puzzles.append(strengthPuzzle);
+    connect(dialPuzzle, &Puzzle::solved, strengthPuzzle, &StrengthPuzzle::showPokeBall);
+    connect(strengthPuzzle, &StrengthPuzzle::gotMachop, this, &Level::onGotMachop);
+    connect(strengthPuzzle, &StrengthPuzzle::gotMachop, sigil, &Sigil::appear);
+    connect(strengthPuzzle, &StrengthPuzzle::bouldersReset, this, &Level::onBouldersReset);
+    connect(sigil, &Sigil::collected, this, &Level::openTowerExit);
+    sigil->setSprite(":/sprites/master_ball.png");
 }
 
 // level 5 (treasure chamber): the final lock uses the clues from all 4 levels.
@@ -317,6 +412,11 @@ void Level::update(double elapsedSeconds)
     // move the patrollers first so the damage check uses where they are now
     for (int i = 0; i < patrollers.size(); i++)
         patrollers[i]->move();
+    // level 3: the tide cycle and the pump timer
+    for (int i = 0; i < tides.size(); i++)
+        tides[i]->advance(elapsedSeconds);
+    if (basinPuzzle != nullptr)
+        basinPuzzle->advance(elapsedSeconds);
     for (int i = 0; i < hazards.size(); i++)
         hazards[i]->update(explorerA, explorerB);
 
@@ -379,7 +479,9 @@ void Level::reset()
     area1IntroShown = false;
     area2IntroShown = false;
     corridorIntroShown = false;
+    boulderIntroShown = false;
     gateIntroShown = false;
+    pumpHintShown = false;
 }
 
 void Level::clearHeldKeys()
@@ -506,6 +608,8 @@ bool Level::canStepToCell(int col, int row) const
 {
     if (tileMap == nullptr)
         return false;
+    if (strengthPuzzle != nullptr && strengthPuzzle->blocks(col, row))
+        return false;
     return tileMap->isWalkableCell(col, row, entranceOpen, gateCleared);
 }
 
@@ -577,7 +681,14 @@ void Level::triggerFlash()
     }
 
     // level 4: if trainer 1 is on the lens, Flash shoots the light beam
-    if (mirrorPuzzle != nullptr && !mirrorPuzzle->isSolved()) {
+    if (forestPuzzle != nullptr && !forestPuzzle->isSolved()) {
+        forestPuzzle->useFlash(explorerA);
+    // level 3: Flash on the pump plate starts the pump, Flash on the moon stone holds the tide back
+    if (basinPuzzle != nullptr && basinPuzzle->startPump(explorerA)) {
+        // the pump runs now
+    } else if (tidePuzzle != nullptr && tidePuzzle->calmTide(explorerA)) {
+        // the tide is calm for a few seconds
+    } else if (mirrorPuzzle != nullptr && !mirrorPuzzle->isSolved()) {
         mirrorPuzzle->fireBeam(explorerA);
     } else if (darkPuzzle != nullptr && !darkPuzzle->isSolved()) {
         darkPuzzle->lightPath(explorerA);
@@ -656,6 +767,67 @@ void Level::onMirrorTimeUp()
     emit dialogueRequested(pages, "MIRROR HALL");
 }
 
+// level 3: both basins are full, the rock entrance to the channel opens
+void Level::onBasinsFilled()
+{
+    openEntrance();
+    QStringList pages;
+    pages.append("G and O. The two basins fill, the pump hums and the rock entrance grinds open!");
+    pages.append("Beyond it the tide is coming in. Both Trainers have to cross the channel.");
+    emit dialogueRequested(pages, "THE PUMP HALL");
+}
+
+// level 3 mistake: wrong basin. It overflows, both trainers lose 10 HP and the order starts again
+void Level::onWrongBasin()
+{
+    explorerA->takeDamage(10);
+    explorerB->takeDamage(10);
+    QStringList pages;
+    pages.append("Wrong basin! It overflows and the cold water hits both of you (-10 HP).\nAll basins drained. Fill them in the order of your first two sigils (top bar).");
+    emit dialogueRequested(pages, "THE PUMP HALL");
+}
+
+// the cannon hit a basin but the pump was not running (shown once, then it stays quiet)
+void Level::onPumpIsOff()
+{
+    if (pumpHintShown)
+        return;
+    pumpHintShown = true;
+    QStringList pages;
+    pages.append("The water drains away, the pump is off.\nTrainer 1: stand on the pump plate and press [E]. It runs for 7 seconds.");
+    emit dialogueRequested(pages, "THE PUMP HALL");
+}
+
+// level 3: both trainers crossed, the tide settles and Sigil 3 rises
+void Level::onTideSettled()
+{
+    QStringList pages;
+    pages.append("The tide settles. Something glows on the north bank, Sigil 3 rose out of the water!");
+    emit dialogueRequested(pages, "THE TIDAL CHANNEL");
+// level 4: trainer 2 picked up the poke ball from the dial chamber
+void Level::onGotMachop()
+{
+    QStringList pages;
+    pages.append("Trainer 2 got a Poke Ball. Machop is inside!");
+    pages.append("Machop knows Strength. Trainer 2: face a boulder and press [Enter] to push it one tile.\nFill the holes in the room above to reach the Master Ball.");
+    emit dialogueRequested(pages, "MACHOP");
+}
+
+void Level::onBouldersReset()
+{
+    QStringList pages;
+    pages.append("The red rune glows and the boulders roll back to where they started.");
+    emit dialogueRequested(pages, "BOULDER ROOM");
+}
+
+// level 4: the master ball opens the way out, no water cannon in this level
+void Level::openTowerExit()
+{
+    gateWeakened = true;
+    gateCleared = true;
+    updateGateVisual();
+}
+
 // level 5: the treasure lock opens the vault, no water cannon needed
 void Level::openTreasure()
 {
@@ -688,6 +860,12 @@ void Level::triggerWaterCannon()
     if (explorerB == nullptr || tileMap == nullptr)
         return;
 
+    // level 4: trainer 2 has Machop instead, Enter pushes a boulder with Strength
+    if (strengthPuzzle != nullptr) {
+        strengthPuzzle->push(explorerB, explorerA);
+        return;
+    }
+
     cannonFxDir = explorerB->facingDirection();
     int dx = 0;
     int dy = 0;
@@ -704,6 +882,10 @@ void Level::triggerWaterCannon()
         const int row = origin.y() + dy * step;
         const char ch = tileMap->cellAt(col, row);
 
+        if (ch == 'J' && forestPuzzle != nullptr) {
+            forestPuzzle->useWater(explorerA, explorerB, QPoint(col, row));
+        }
+
         if (ch == 'G') {
             if (gateWeakened && !gateCleared) {
                 gateCleared = true;
@@ -711,6 +893,10 @@ void Level::triggerWaterCannon()
             }
             break;
         }
+
+        // level 3: a basin stops the water and gets filled (or the wrong one overflows)
+        if (basinPuzzle != nullptr && basinPuzzle->cannonHit(QPoint(col, row)))
+            break;
 
         if (!canStepToCell(col, row))
             break;
@@ -764,6 +950,13 @@ void Level::checkDialogueTriggers()
 {
     if (tileMap == nullptr || explorerA == nullptr || explorerB == nullptr)
         return;
+    if (currentLevel == 2) {
+        checkLevel2Dialogue();
+        return;
+    if (currentLevel == 3) {
+        checkLevel3Dialogue();
+        return;
+    }
     if (currentLevel == 4) {
         checkLevel4Dialogue();
         return;
@@ -825,6 +1018,12 @@ void Level::showSigilLetter(int clueId)
 {
     QString letter = Sigil::letterFor(clueId);
     QStringList pages;
+    if (currentLevel == 4) {
+        pages.append(QString("You got the Master Ball! The Unown letter %1 is carved on it.").arg(letter));
+        pages.append("The stone door at the top of the tower slides open. Walk both Trainers out.");
+        emit dialogueRequested(pages, "MASTER BALL");
+        return;
+    }
     pages.append(QString("You got Sigil %1! The Unown letter %2 is carved on it.").arg(clueId).arg(letter));
     pages.append("Remember it. Your letters stay in the top bar, a sealed door later will ask for them.");
     emit dialogueRequested(pages, QString("SIGIL %1").arg(clueId));
@@ -834,6 +1033,14 @@ void Level::requestClue()
 {
     if (tileMap == nullptr)
         return;
+    if (currentLevel == 2) {
+        requestClueLevel2();
+        return;
+      
+    if (currentLevel == 3) {
+        requestClueLevel3();
+        return;
+    }
     if (currentLevel == 4) {
         requestClueLevel4();
         return;
@@ -876,40 +1083,69 @@ void Level::requestClue()
     }
 }
 
-// level 4 messages: one at the start, one when they reach the dial chamber, one at the gate
-void Level::checkLevel4Dialogue()
+void Level::checkLevel2Dialogue()
 {
     if (!area1IntroShown) {
         area1IntroShown = true;
         QStringList pages;
-        pages.append("The Ruined Tower. Old mirrors stand in the hall and three crystals glow with Unown letters.");
-        pages.append("A carving on the floor says: Light the crystal of the third seal.\nThe seals you carry are the letters in the top bar.");
-        pages.append("Trainer 1: stand on the golden lens and press [E] to shine Flash.\nTrainer 2: step on the round switch under a mirror to turn it.");
-        pages.append("The mirrors are chained together. A switch turns its own mirror AND the next one on the chain.\nAfter the first turn you have 20 seconds before they slide back.");
-        emit dialogueRequested(pages, "AREA 1 - MIRROR HALL");
+        pages.append("OVERGROWN FOREST: Watch for moving creatures, spikes and poison.");
+        pages.append("Trainer 1: stand on the E seal and press E. Stay there to keep it lit.");
+        pages.append("Trainer 2: face the JET root from one to three tiles away and press Enter. Watering an unlit root hurts!");
+        emit dialogueRequested(pages, "FOREST SPRING");
+        return;
+    }
+    if (entranceOpen && !area2IntroShown &&
+        (explorerA->gridCell().y() < 16 || explorerB->gridCell().y() < 16)) {
+        area2IntroShown = true;
+        QStringList pages;
+        pages.append("The root gate is open. The forest dial remembers the letter on your FIRST sigil.");
+        pages.append("Step on the dial, leave it, and step again to change its letter. Then stand on the two golden plates together.");
+        emit dialogueRequested(pages, "FOREST DIAL");
+    }
+}
+
+void Level::requestClueLevel2()
+{
+    QString text;
+    if (!entranceOpen)
+        text = "Keep Trainer 1 on the E seal after Flash. Trainer 2 faces the JET root and fires Water Cannon within three tiles.";
+    else if (dialPuzzle != nullptr && !dialPuzzle->isSolved())
+        text = "Set the dial to the letter of Sigil 1, shown in your HUD. Stand on both gold plates together to confirm.";
+    else if (!gateWeakened && !gateCleared)
+        text = "Pick up Sigil 2 between the plates. Its letter is needed in later levels.";
+    else if (!gateCleared)
+        text = "Face Trainer 2 north at the cracked gate and use Water Cannon. Both trainers must then enter the exit.";
+    else
+        text = "Both trainers must enter the open northern passage to finish the forest.";
+    QStringList pages;
+    pages.append(text);
+    emit dialogueRequested(pages, "CLUE - LEVEL 2");
+}
+
+// level 3 messages: one at the start, one when they get to the channel, one at the gate
+void Level::checkLevel3Dialogue()
+{
+    if (!area1IntroShown) {
+        area1IntroShown = true;
+        QStringList pages;
+        pages.append("The Flooded Route. Four stone basins stand in a flooded pump hall, each carved with an Unown letter.");
+        pages.append("A carving says: Fill the basin of the first seal, then the basin of the second.\nThe seals you carry are the letters in the top bar.");
+        pages.append("Trainer 1: stand on the pump plate and press [E]. The pump runs for 7 seconds.\nTrainer 2: face a basin and press [Enter] to shoot Water Cannon (3 tiles).");
+        pages.append("A wrong basin overflows: both lose 10 HP. Watch out for the wild water Pokemon drifting in the hall!");
+        emit dialogueRequested(pages, "AREA 1 - PUMP HALL");
         return;
     }
 
     QPoint cellA = explorerA->gridCell();
     QPoint cellB = explorerB->gridCell();
 
-    // the dark corridor is rows 15 to 23, between the rock entrance and the dial chamber
-    if (entranceOpen && !corridorIntroShown && (cellA.y() <= 23 || cellB.y() <= 23)) {
-        corridorIntroShown = true;
-        QStringList pages;
-        pages.append("This hall is pitch dark. Most of the floor stones are broken and drop you back down.");
-        pages.append("Trainer 1: stand on the lantern and press [E]. The safe stones glow for 2 seconds.\nRemember the path! Both trainers have to make it across.");
-        emit dialogueRequested(pages, "AREA 2 - DARK CORRIDOR");
-        return;
-    }
-
-    // the dial chamber starts above row 14
-    if (entranceOpen && !area2IntroShown && (cellA.y() <= 13 || cellB.y() <= 13)) {
+    // the tidal channel is rows 13 to 16, the moon stone bank is below it
+    if (entranceOpen && !area2IntroShown && (cellA.y() <= 19 || cellB.y() <= 19)) {
         area2IntroShown = true;
         QStringList pages;
-        pages.append("Three stone dials guard the top of the tower, joined by a stone bar.\nStepping on a dial turns it AND the dial on its right.");
-        pages.append("The carving reads: Speak the first three seals in the order they were found.\nThen both trainers stand on the golden plates together. A wrong word wakes the spikes.");
-        emit dialogueRequested(pages, "AREA 3 - DIAL CHAMBER");
+        pages.append("A wide channel of water blocks the way north. Every few seconds the tide floods it\nand sweeps you back to this bank (-10 HP). The water ripples just before it floods.");
+        pages.append("Trainer 1: stand on the moon stone and press [E]. Flash holds the tide back for 6 seconds.\nBoth Trainers have to cross before it runs out. A wild water Pokemon patrols the north bank.");
+        emit dialogueRequested(pages, "AREA 2 - TIDAL CHANNEL");
         return;
     }
 
@@ -918,9 +1154,29 @@ void Level::checkLevel4Dialogue()
     if (!gateIntroShown && gateWeakened && !gateCleared && (nearGateA || nearGateB)) {
         gateIntroShown = true;
         QStringList pages;
-        pages.append("Sigil 4 cracked the stone door at the top of the tower!\nFace Trainer 2 up at the door and press [Enter] to break it with Water Cannon.");
+        pages.append("Sigil 3 cracked the sealed gate!\nFace Trainer 2 up at the gate and press [Enter] to break it with Water Cannon.");
         emit dialogueRequested(pages, "BOULDER GATE");
     }
+}
+
+// what the H key says in level 3, depending on how far the players are
+void Level::requestClueLevel3()
+{
+    QString text;
+    if (!entranceOpen)
+        text = "Fill the basin of sigil 1, then the basin of sigil 2 (letters in the top bar).\nTrainer 1 stands on the pump plate and presses [E]; Trainer 2 shoots Water Cannon at the basins within 7 seconds.";
+    else if (tidePuzzle != nullptr && !tidePuzzle->isSolved())
+        text = "Trainer 1 stands on the moon stone and presses [E] to hold the tide back for 6 seconds.\nBoth Trainers must reach the north bank before it runs out.";
+    else if (!gateWeakened && !gateCleared)
+        text = "Sigil 3 rose near the north bank, go pick it up!";
+    else if (!gateCleared)
+        text = "The gate is cracked! Move Trainer 2 under it,\nface Up, and press [Enter] to break it with Water Cannon.";
+    else
+        text = "The way is clear! Walk both Trainers into the exit at the top.";
+
+    QStringList pages;
+    pages.append(text);
+    emit dialogueRequested(pages, "CLUE - LEVEL 3");
 }
 
 // what the H key says in level 4, depending on how far the players are
@@ -933,10 +1189,12 @@ void Level::requestClueLevel4()
         text = "Trainer 1 shines Flash from the lantern, the safe stones glow for 2 seconds.\nOne trainer walks while the other one remembers, a wrong stone sends you back down.";
     else if (dialPuzzle != nullptr && !dialPuzzle->isSolved())
         text = "Each dial also turns the one on its right. Set the first dial, then the second, then the third,\nuntil they read your first three sigil letters. Then both stand on the golden plates.";
-    else if (!gateWeakened && !gateCleared)
-        text = "Sigil 4 appeared between the golden plates, go pick it up!";
+    else if (strengthPuzzle != nullptr && !strengthPuzzle->hasMachop())
+        text = "A Poke Ball appeared between the golden plates. Trainer 2 has to pick it up.";
+    else if (strengthPuzzle != nullptr && !strengthPuzzle->isSolved())
+        text = "Trainer 2 pushes boulders with [Enter]. A boulder can only be pushed from behind,\nso line it up under the holes first, then push it up. The red rune resets them.";
     else if (!gateCleared)
-        text = "The stone door is cracked! Move Trainer 2 under the door,\nface Up, and press [Enter] to break it with Water Cannon.";
+        text = "The holes are filled! Walk up and pick up the Master Ball.";
     else
         text = "The way is clear! Walk both Trainers into the exit at the top of the tower.";
 
@@ -956,6 +1214,10 @@ void Level::unloadLevel()
     dialPuzzle = nullptr;
     treasureLock = nullptr;
     darkPuzzle = nullptr;
+    forestPuzzle = nullptr;
+    basinPuzzle = nullptr;
+    tidePuzzle = nullptr;
+    strengthPuzzle = nullptr;
 
     delete sigil;
     sigil = nullptr;
@@ -975,6 +1237,7 @@ void Level::unloadLevel()
     hazards.clear();
     tileSpikes.clear();
     patrollers.clear();
+    tides.clear();
 
     delete tileMap;
     tileMap = nullptr;
@@ -989,7 +1252,9 @@ void Level::unloadLevel()
     area1IntroShown = false;
     area2IntroShown = false;
     corridorIntroShown = false;
+    boulderIntroShown = false;
     gateIntroShown = false;
+    pumpHintShown = false;
 }
 
 void Level::randomizeDemoConfig()
