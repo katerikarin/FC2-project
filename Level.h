@@ -57,6 +57,7 @@ private slots:
     void weakenGate();
     void onWrongPlateTriggered();
     void showSigilLetter(int clueId);
+    void onPuzzleMistake();
 
 private:
     QGraphicsRectItem* addWall(int x, int y, int w, int h);

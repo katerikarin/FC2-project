@@ -195,6 +195,8 @@ void Level::buildLevel4Puzzles()
     // and the beam has to hit L, the letter of Sigil 3 (the earlier clue)
     mirrorPuzzle = new MirrorBeamPuzzle(scene, tileMap, "OGL", "L", this);
     puzzles.append(mirrorPuzzle);
+    connect(mirrorPuzzle, &MirrorBeamPuzzle::wrongCrystal, this, &Level::onPuzzleMistake);
+    connect(mirrorPuzzle, &Puzzle::solved, this, &Level::openEntrance);
 }
 
 void Level::update()
@@ -515,6 +517,15 @@ void Level::onWrongPlateTriggered()
 
     if (explorerB != nullptr)
         explorerB->takeDamage(10);
+}
+
+// level 4 mistakes cost more than level 1: both trainers lose 15 and the spikes come out
+void Level::onPuzzleMistake()
+{
+    for (int i = 0; i < tileSpikes.size(); i++)
+        tileSpikes[i]->triggerBurst();
+    explorerA->takeDamage(15);
+    explorerB->takeDamage(15);
 }
 
 bool Level::bothAtExit()
