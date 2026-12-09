@@ -45,6 +45,7 @@
     <qresource prefix="/maps">
         <file alias="level1.txt">assets/maps/level1.txt</file>
         <file alias="level4.txt">assets/maps/level4.txt</file>
+        <file alias="level3.txt">assets/maps/level3.txt</file>
     </qresource>
     <qresource prefix="/fonts">
         <file alias="ruins_pixel.ttf">assets/fonts/ruins_pixel.ttf</file>
