@@ -13,6 +13,7 @@ SOURCES += \
     HUDWidget.cpp \
     Level.cpp \
     LetterTrailPuzzle.cpp \
+    LevelCompleteWidget.cpp \
     LevelSelectWidget.cpp \
     PressurePlatePuzzle.cpp \
     Puzzle.cpp \
@@ -34,6 +35,7 @@ HEADERS += \
     HUDWidget.h \
     Level.h \
     LetterTrailPuzzle.h \
+    LevelCompleteWidget.h \
     LevelSelectWidget.h \
     PressurePlatePuzzle.h \
     Puzzle.h \

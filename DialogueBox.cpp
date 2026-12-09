@@ -50,13 +50,11 @@ void DialogueBox::advance()
 
     const QString& currentText = m_pages[m_pageIndex];
     if (m_visibleChars < currentText.length()) {
-        // Finish typing the current page immediately
         m_visibleChars = currentText.length();
         update();
         return;
     }
 
-    // Move to the next page or close the dialogue box
     ++m_pageIndex;
     if (m_pageIndex < m_pages.size()) {
         m_visibleChars = 0;
@@ -102,7 +100,6 @@ void DialogueBox::paintEvent(QPaintEvent*)
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing, false);
 
-    // Classic FireRed-inspired outer dark frame + red/gold inner trim + cream box
     QRect outer = rect().adjusted(2, 2, -3, -3);
     p.fillRect(outer, QColor("#283038"));
 
@@ -112,26 +109,28 @@ void DialogueBox::paintEvent(QPaintEvent*)
     QRect inner = trim.adjusted(4, 4, -4, -4);
     p.fillRect(inner, QColor("#f8f8f0"));
 
-    // Subtle inner bevel line
     p.setPen(QPen(QColor("#d0c8b8"), 2));
     p.drawRect(inner.adjusted(1, 1, -1, -1));
 
-    // Optional speaker label tab at top-left
     int textTop = inner.top() + 14;
     if (!m_speaker.isEmpty()) {
-        QFont badgeFont(QStringLiteral("Consolas"), 11, QFont::Bold);
+        QFont badgeFont = font();
+        badgeFont.setPointSize(9);
+        badgeFont.setStyleStrategy(QFont::NoAntialias);
         p.setFont(badgeFont);
-        const int badgeW = p.fontMetrics().horizontalAdvance(m_speaker) + 20;
-        QRect badgeRect(inner.left() + 14, outer.top() - 2, badgeW, 22);
+
+        const int badgeW = p.fontMetrics().horizontalAdvance(m_speaker) + 24;
+        QRect badgeRect(inner.left() + 14, outer.top() - 2, badgeW, 24);
         p.fillRect(badgeRect, QColor("#283038"));
         p.fillRect(badgeRect.adjusted(2, 2, -2, -2), QColor("#3868a8"));
         p.setPen(QColor("#ffffff"));
         p.drawText(badgeRect, Qt::AlignCenter, m_speaker);
-        textTop = inner.top() + 22;
+        textTop = inner.top() + 24;
     }
 
-    // Dialogue text (revealed progressively via m_visibleChars)
-    QFont textFont(QStringLiteral("Consolas"), 14, QFont::Bold);
+    QFont textFont = font();
+    textFont.setPointSize(11);
+    textFont.setStyleStrategy(QFont::NoAntialias);
     p.setFont(textFont);
     p.setPen(QColor("#282828"));
 
@@ -139,7 +138,6 @@ void DialogueBox::paintEvent(QPaintEvent*)
     QRect textRect(inner.left() + 20, textTop, inner.width() - 48, inner.height() - (textTop - inner.top()) - 12);
     p.drawText(textRect, Qt::AlignLeft | Qt::AlignTop | Qt::TextWordWrap, shown);
 
-    // Blinking red downward triangle when the current page finishes typing
     if (m_visibleChars >= m_pages[m_pageIndex].length() && ((m_blinkTicks / 14) % 2 == 0)) {
         const int cx = inner.right() - 20;
         const int cy = inner.bottom() - 16;

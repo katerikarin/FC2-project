@@ -1,6 +1,7 @@
 #include "mainwindow.h"
 #include "ui_mainwindow.h"
 #include <QVBoxLayout>
+#include <QFile>
 
 namespace {
 bool isMovementKey(int key) {
@@ -8,7 +9,6 @@ bool isMovementKey(int key) {
         || key == Qt::Key_Up || key == Qt::Key_Left || key == Qt::Key_Down || key == Qt::Key_Right;
 }
 
-// M2 TODO: replace with names read from the level definition (data-driven bonus).
 QString levelTitle(int n) {
     return n == 1 ? QStringLiteral("Level 1: Mossy Cave")
                   : QStringLiteral("Level %1").arg(n);
@@ -17,8 +17,6 @@ QString levelTitle(int n) {
 
 // ========================================================================
 //  1. CONSTRUCTION & UI SETUP
-//     Everything that is built exactly once lives here.
-//     M2 TODO: setupMenus() (Title menu, Level Select, Replay dialog)
 // ========================================================================
 
 MainWindow::MainWindow(QWidget *parent)
@@ -29,22 +27,30 @@ MainWindow::MainWindow(QWidget *parent)
     if (ui->statusbar) ui->statusbar->hide();
 
     resize(Config::WindowW, Config::WindowH);
-    resize(Config::WindowW, Config::WindowH);
     setWindowTitle("Ruins of the Unown - Level 1");
 
     setupScene();
     setupHud();
     setupOverlayBanner();
     setupDialogueBox();
+
     titleScreen = new TitleScreen(scene, view, level, this);
     connect(titleScreen, &TitleScreen::startRequested, this, [this]() {
         if (state == GameState::Title) {
             setState(GameState::SaveSelect);
         }
     });
+
     saveSelectWidget = new SaveSelectWidget(this);
     connect(saveSelectWidget, &SaveSelectWidget::slotSelected, this, [this](int slotIndex) {
         activeSaveSlot = slotIndex;
+        activeSaveData = SaveManager::loadSlot(slotIndex);
+        persistentClues.clear();
+        for (int i = 0; i < 5; ++i) {
+            if (activeSaveData.levelCleared[i]) {
+                persistentClues.insert(i + 1);
+            }
+        }
         setState(GameState::LevelSelect);
     });
     connect(saveSelectWidget, &SaveSelectWidget::backRequested, this, [this]() {
@@ -59,8 +65,38 @@ MainWindow::MainWindow(QWidget *parent)
         setState(GameState::SaveSelect);
     });
 
+    levelCompleteWidget = new LevelCompleteWidget(this);
+    connect(levelCompleteWidget, &LevelCompleteWidget::saveRequested, this, [this]() {
+        SaveManager::recordLevelClear(
+            activeSaveSlot,
+            currentLevelNumber,
+            static_cast<int>(levelElapsedSec),
+            persistentClues.size()
+        );
+        activeSaveData = SaveManager::loadSlot(activeSaveSlot);
+        levelCompleteWidget->markSaved();
+    });
+    connect(levelCompleteWidget, &LevelCompleteWidget::nextLevelRequested, this, [this]() {
+        levelCompleteWidget->hide();
+        startLevel(currentLevelNumber + 1);
+    });
+    connect(levelCompleteWidget, &LevelCompleteWidget::levelMenuRequested, this, [this]() {
+        levelCompleteWidget->hide();
+        setState(GameState::LevelSelect);
+    });
+    connect(levelCompleteWidget, &LevelCompleteWidget::mainMenuRequested, this, [this]() {
+        levelCompleteWidget->hide();
+        setState(GameState::Title);
+    });
+
     setupTimers();
     updateOverlayLayout();
+
+    saveSelectWidget->show();
+    saveSelectWidget->hide();
+    levelSelectWidget->show();
+    levelSelectWidget->hide();
+
     setState(GameState::Title);
 }
 
@@ -96,14 +132,20 @@ void MainWindow::setupScene() {
 
 void MainWindow::setupHud() {
     hud = new HUDWidget(this);
+    connect(hud, &HUDWidget::clueButtonClicked, this, [this]() {
+        if (state == GameState::Playing && level) {
+            if (dialogueBox && dialogueBox->isActive()) {
+                dialogueBox->advance();
+            } else {
+                level->requestClue();
+            }
+        }
+    });
 }
-
 void MainWindow::setupOverlayBanner() {
     overlayBanner = new QLabel(this);
     overlayBanner->setAlignment(Qt::AlignCenter);
     overlayBanner->setWordWrap(true);
-    // Mouse-transparent on purpose: the click passes through to MainWindow.
-    // M2: real QPushButton menus must NOT live in this label.
     overlayBanner->setAttribute(Qt::WA_TransparentForMouseEvents);
     overlayBanner->setStyleSheet(
         "background-color: rgba(12, 18, 15, 220);"
@@ -127,7 +169,6 @@ void MainWindow::setupTimers() {
 
 // ========================================================================
 //  2. OVERLAY LAYOUT & BANNER HELPERS
-//     HUD (top strip) + centred banner. Re-run on every resize.
 // ========================================================================
 
 bool MainWindow::eventFilter(QObject* object, QEvent* event) {
@@ -145,9 +186,11 @@ void MainWindow::updateViewportScale() {
     const int scaleX = availW / Config::LogicalViewW;
     const int scaleY = availH / Config::LogicalViewH;
     const int intScale = qMax(1, qMin(scaleX, scaleY));
-    view->setTransform(QTransform::fromScale(intScale, intScale));
 
-    const double zoom = (state == GameState::Title) ? TitleScreen::ShowcaseZoom : 1.0;
+    const bool isShowcaseBg = (state == GameState::Title
+                               || state == GameState::SaveSelect
+                               || state == GameState::LevelSelect);
+    const double zoom = isShowcaseBg ? TitleScreen::ShowcaseZoom : 1.0;
     const double finalScale = intScale * zoom;
     view->setTransform(QTransform::fromScale(finalScale, finalScale));
 }
@@ -158,10 +201,8 @@ void MainWindow::updateCamera() {
     Explorer* b = level->getExplorerB();
     if (!a || !b) return;
 
-    // Follow the midpoint so BOTH trainers stay visible.
     const QPointF mid = (a->bodyRect().center() + b->bodyRect().center()) / 2.0;
 
-    // Clamp on both axes; maps smaller than the view stay centred.
     const auto clampAxis = [](double target, double mapSize, double viewSize) {
         if (mapSize <= viewSize) return mapSize / 2.0;
         return qBound(viewSize / 2.0, target, mapSize - viewSize / 2.0);
@@ -172,11 +213,18 @@ void MainWindow::updateCamera() {
 
 void MainWindow::resizeEvent(QResizeEvent* event) {
     QMainWindow::resizeEvent(event);
-    updateOverlayLayout();   // was duplicated here and in updateOverlayLayout()
+    updateOverlayLayout();
 }
 
 void MainWindow::updateOverlayLayout() {
-    hud->setGeometry(0, 0, width(), Config::HudHeight);
+    const double hudScale = qMax(1.0, double(width()) / double(Config::WindowW));
+    const int scaledHudH = qRound(Config::HudHeight * hudScale);
+
+    if (ui->centralwidget && ui->centralwidget->layout()) {
+        ui->centralwidget->layout()->setContentsMargins(0, scaledHudH, 0, 0);
+    }
+
+    hud->setGeometry(0, 0, width(), scaledHudH);
     hud->raise();
 
     const int bannerW = (width() * 3) / 5;
@@ -190,12 +238,12 @@ void MainWindow::updateOverlayLayout() {
         dialogueBox->setGeometry(marginX, height() - boxH - 16, width() - marginX * 2, boxH);
         dialogueBox->raise();
     }
+
     const QRect fullRect(0, 0, width(), height());
-    if (titleScreen)       titleScreen->syncLayout(fullRect);
-    if (saveSelectWidget)  saveSelectWidget->setGeometry(fullRect);
-    if (levelSelectWidget) levelSelectWidget->setGeometry(fullRect);
-
-
+    if (titleScreen)         titleScreen->syncLayout(fullRect);
+    if (saveSelectWidget)    saveSelectWidget->setGeometry(fullRect);
+    if (levelSelectWidget)   levelSelectWidget->setGeometry(fullRect);
+    if (levelCompleteWidget) levelCompleteWidget->setGeometry(fullRect);
 }
 
 void MainWindow::showBanner(const QString& text) {
@@ -206,9 +254,6 @@ void MainWindow::showBanner(const QString& text) {
 
 // ========================================================================
 //  3. GAME STATE MACHINE
-//     Title -> Playing -> LevelComplete -> NextLevelStub
-//     One enterX() per state keeps setState() a readable switch.
-//     M2 TODO: add states for menus / level select / replay / game won.
 // ========================================================================
 
 void MainWindow::setState(GameState newState) {
@@ -233,26 +278,34 @@ void MainWindow::enterTitle() {
     hud->hide();
     saveSelectWidget->hide();
     levelSelectWidget->hide();
+    levelCompleteWidget->hide();
+
+    titleScreen->setOverlayVisible(true);
     titleScreen->startShowcase();
+
     updateViewportScale();
     frameClock.restart();
     gameLoopTimer->start(Config::TickMs);
 }
 
 void MainWindow::enterSaveSelect() {
-    titleScreen->stopShowcase();
+    titleScreen->setOverlayVisible(false);
     levelSelectWidget->hide();
+    levelCompleteWidget->hide();
     hud->hide();
-    saveSelectWidget->refreshSlots();
+
+    saveSelectWidget->refreshSlots(true);
     saveSelectWidget->show();
     saveSelectWidget->raise();
 }
 
 void MainWindow::enterLevelSelect() {
-    titleScreen->stopShowcase();
+    titleScreen->setOverlayVisible(false);
     saveSelectWidget->hide();
+    levelCompleteWidget->hide();
     hud->hide();
-    levelSelectWidget->loadProgress(SaveManager::loadSlot(activeSaveSlot));
+
+    levelSelectWidget->loadProgress(activeSaveData);
     levelSelectWidget->show();
     levelSelectWidget->raise();
 }
@@ -265,7 +318,6 @@ void MainWindow::enterPlaying() {
     overlayBanner->hide();
     hud->show();
 
-    // Reclaim keyboard focus from QPushButtons so Arrow keys & Enter work in-game
     if (QWidget* focused = QApplication::focusWidget()) {
         focused->clearFocus();
     }
@@ -278,27 +330,28 @@ void MainWindow::enterPlaying() {
 
 void MainWindow::enterLevelComplete() {
     gameLoopTimer->stop();
+    transitionTimer->stop();
+    overlayBanner->hide();
 
-    // L1-19: clues earned this level become permanent.
     persistentClues.unite(currentLevelClues);
     currentLevelClues.clear();
 
-    showBanner(QString("LEVEL %1 COMPLETE!\nSigil %1 Collected.\n\nProceeding to next area...")
-                   .arg(currentLevelNumber));
-    transitionTimer->start(Config::CompleteBannerMs);   // L1-18
+    const bool nextAvailable = QFile::exists(
+        QStringLiteral(":/maps/level%1.txt").arg(currentLevelNumber + 1)
+    );
 
-    SaveManager::recordLevelClear(
-        activeSaveSlot,
+    levelCompleteWidget->showResults(
         currentLevelNumber,
-        static_cast<int>(levelElapsedSec), // or static_cast<int>(hud->elapsedMs() / 1000) if HUDWidget uses elapsedMs()
-        persistentClues.size()
-        );
+        static_cast<int>(levelElapsedSec),
+        persistentClues.size(),
+        nextAvailable
+    );
 }
 
 void MainWindow::enterNextLevelStub() {
     gameLoopTimer->stop();
     hud->setLevelText(levelTitle(currentLevelNumber + 1) + " (Milestone 2 Stub)");
-    refreshClueHud();   // L1-16: earned clues stay visible
+    refreshClueHud();
     showBanner("LEVEL 2 — COMING SOON\n\n(Milestone 1 Complete)");
 }
 
@@ -310,20 +363,13 @@ void MainWindow::onTransitionTimerTimeout() {
 
 // ========================================================================
 //  4. INPUT HANDLING
-//     Mouse: only the Title click is meaningful in M1 (L1-01).
-//     Keys: WASD for Explorer A, arrows for Explorer B.
-//     M2 TODO: menu navigation moves to QPushButton signals.
 // ========================================================================
 
 void MainWindow::mousePressEvent(QMouseEvent* event) {
-    if (state == GameState::Title && event->button() == Qt::LeftButton) {
-        startLevel(1);   // M2: Level Select / Replay buttons call startLevel(n) instead
-    }
     QMainWindow::mousePressEvent(event);
 }
 
 bool MainWindow::event(QEvent* event) {
-    // A release may go to another window or widget after focus changes.
     if (level && (event->type() == QEvent::WindowDeactivate || event->type() == QEvent::FocusOut))
         level->clearHeldKeys();
     return QMainWindow::event(event);
@@ -364,6 +410,12 @@ void MainWindow::keyPressEvent(QKeyEvent* event) {
             event->accept();
             return;
         }
+
+        if ((event->key() == Qt::Key_C || event->key() == Qt::Key_H) && !event->isAutoRepeat()) {
+            level->requestClue();
+            event->accept();
+            return;
+        }
     }
 
     QMainWindow::keyPressEvent(event);
@@ -380,14 +432,14 @@ void MainWindow::keyReleaseEvent(QKeyEvent* event) {
 }
 
 // ========================================================================
-//  5. GAME LOOP  (runs every Config::TickMs while Playing)
-//     Integration order (do not reorder - spec criteria depend on it):
-//       1) update world  2) death check (L1-10)  3) exit check (L1-17)
+//  5. GAME LOOP
 // ========================================================================
 
 void MainWindow::onGameTick() {
     const double dt = frameClock.restart() / 1000.0;
-    if (state == GameState::Title) {
+    if (state == GameState::Title
+        || state == GameState::SaveSelect
+        || state == GameState::LevelSelect) {
         titleScreen->update(dt);
         return;
     }
@@ -409,7 +461,7 @@ void MainWindow::onGameTick() {
     hud->setPlayerHealth(1, a->getHealth(), a->getMaxHealth());
     hud->setPlayerHealth(2, b->getHealth(), b->getMaxHealth());
 
-    if (isEitherExplorerDead()) {            // death BEFORE exit
+    if (isEitherExplorerDead()) {
         restartCurrentLevel();
         return;
     }
@@ -418,8 +470,6 @@ void MainWindow::onGameTick() {
         setState(GameState::LevelComplete);
     }
 }
-
-// ---- Rule predicates (swap bodies for Explorer/Level queries in A5) ------
 
 bool MainWindow::isEitherExplorerDead() const {
     return level->getExplorerA()->isDead() || level->getExplorerB()->isDead();
@@ -430,14 +480,11 @@ bool MainWindow::areBothExplorersAtExit() const {
 }
 
 bool MainWindow::isLevelWon() const {
-    // L1-17: a clue AND both explorers on the exit. Clue id == level number for now.
     return hasClue(currentLevelNumber) && areBothExplorersAtExit();
 }
 
 // ========================================================================
 //  6. LEVEL LIFECYCLE
-//     M2 TODO: loadFromFile(path) for the data-driven bonus.
-//     M2 TODO: Replay -> loadProgress() into persistentClues, then startLevel(n).
 // ========================================================================
 
 void MainWindow::startLevel(int levelNumber) {
@@ -450,25 +497,23 @@ void MainWindow::startLevel(int levelNumber) {
     scene->setSceneRect(0, 0, level->mapPixelWidth(), level->mapPixelHeight());
     view->setSceneRect(scene->sceneRect());
     updateViewportScale();
-    restartCurrentLevel();          // fresh HP / exits / current-level clues, HUD re-synced
+    restartCurrentLevel();
     updateCamera();
     setState(GameState::Playing);
 }
 
 void MainWindow::restartCurrentLevel() {
-    currentLevelClues.clear();   // L1-19: only this level's clues are lost
+    currentLevelClues.clear();
 
-    level->reset();   // restore the explorers before reading their HP for the HUD
+    level->reset();
     hud->resetCurrentLevelHUD(level->getExplorerA()->getMaxHealth(), level->getExplorerB()->getMaxHealth());
-    refreshClueHud();   // re-light earlier clues, keep this level's slot empty
+    refreshClueHud();
 
     frameClock.restart();
 }
 
 // ========================================================================
-//  7. CLUE STORAGE  (two-tier: persistent vs current level)
-//     M2 TODO: saveProgress()/loadProgress() -> save.txt
-//              (unlocked_level=3 / clues=1,2) via QFile + QTextStream.
+//  7. CLUE STORAGE
 // ========================================================================
 
 bool MainWindow::hasClue(int clueId) const {

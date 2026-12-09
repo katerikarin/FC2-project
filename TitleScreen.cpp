@@ -105,6 +105,7 @@ void TitleScreen::syncLayout(const QRect& viewportRect)
 
 void TitleScreen::startShowcase()
 {
+    setOverlayVisible(true);
     m_active = true;
     m_transitioning = false;
     m_firstLoad = true;
@@ -279,4 +280,10 @@ void TitleScreen::mousePressEvent(QMouseEvent* event)
         return;
     }
     QWidget::mousePressEvent(event);
+}
+
+void TitleScreen::setOverlayVisible(bool visible)
+{
+    if (m_logoLabel)   m_logoLabel->setVisible(visible);
+    if (m_promptLabel) m_promptLabel->setVisible(visible);
 }
