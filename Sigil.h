@@ -21,6 +21,10 @@ public:
     void update(Explorer* a, Explorer* b);
     void reset();
 
+    // every sigil shows one Unown letter (sigil 1 = G, 2 = O, 3 = L, 4 = D)
+    // the four letters spell the word that opens the treasure in level 5
+    static QString letterFor(int clueId);
+
 public slots:
     void appear();
 

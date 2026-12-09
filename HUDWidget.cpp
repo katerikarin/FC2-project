@@ -1,4 +1,5 @@
 #include "HUDWidget.h"
+#include "Sigil.h"
 
 // ========================================================================
 //  CONSTRUCTION
@@ -91,6 +92,13 @@ void HUDWidget::styleSigilSlot(QLabel* slot, int index, bool collected) {
 void HUDWidget::setSigilCollected(int sigilIndex, bool collected) {
     if (sigilIndex < 1 || sigilIndex > sigilSlots.size()) return;
     styleSigilSlot(sigilSlots[sigilIndex - 1], sigilIndex, collected);
+
+    // a collected sigil shows its letter instead of the number so the players can read it later
+    QString letter = Sigil::letterFor(sigilIndex);
+    if (collected && letter != "")
+        sigilSlots[sigilIndex - 1]->setText(letter);
+    else
+        sigilSlots[sigilIndex - 1]->setText(QString::number(sigilIndex));
 }
 
 // ========================================================================

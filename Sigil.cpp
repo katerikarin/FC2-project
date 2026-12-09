@@ -61,6 +61,14 @@ void Sigil::reset()
     item->hide();
 }
 
+QString Sigil::letterFor(int clueId)
+{
+    QString word = "GOLD";
+    if (clueId < 1 || clueId > word.size())
+        return "";
+    return QString(word[clueId - 1]);
+}
+
 void Sigil::appear()
 {
     if (!taken) {

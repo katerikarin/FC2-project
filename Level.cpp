@@ -161,6 +161,7 @@ void Level::loadLevel(int levelNumber)
 
         // Collecting Sigil 1 weakens the boulder gate
         connect(sigil, &Sigil::collected, this, &Level::weakenGate);
+        connect(sigil, &Sigil::collected, this, &Level::showSigilLetter);
 
         // Water Cannon VFX pool (up to 3 tiles of 24x24 animated water stream)
         cannonFxSheet.load(QStringLiteral(":/fx/water_cannon.png"));
@@ -665,6 +666,16 @@ void Level::checkDialogueTriggers()
                 QStringLiteral("BOULDER GATE"));
         }
     }
+}
+
+// tells the players which letter they just got, they need it in later levels
+void Level::showSigilLetter(int clueId)
+{
+    QString letter = Sigil::letterFor(clueId);
+    QStringList pages;
+    pages.append(QString("You got Sigil %1! The Unown letter %2 is carved on it.").arg(clueId).arg(letter));
+    pages.append("Remember it. Your letters stay in the top bar, a sealed door later will ask for them.");
+    emit dialogueRequested(pages, QString("SIGIL %1").arg(clueId));
 }
 
 void Level::requestClue()
