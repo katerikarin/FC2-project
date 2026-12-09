@@ -5,6 +5,8 @@
 #include <QBrush>
 #include <QPen>
 #include <cmath>
+#include <QFile>
+#include <QRandomGenerator>
 
 const double WalkSpeed = 187.5; // 3 scene pixels in a nominal 16 ms tick
 
@@ -22,6 +24,8 @@ Level::Level(QGraphicsScene* scene, QObject* parent) : QObject(parent)
 
 void Level::loadLevel(int levelNumber)
 {
+    unloadLevel();
+
     if (useLegacyWorld) {
         world = new World(scene);
         QList<QRectF> solids = world->solidRects();
@@ -53,8 +57,8 @@ void Level::loadLevel(int levelNumber)
         // the two explorers start in the bottom left
         explorerA = new Explorer(QColor("#3fae5a"), 80, 690, Config::MaxHp);
         explorerB = new Explorer(QColor("#3f7fd6"), 140, 690, Config::MaxHp);
-        explorerA->setSpriteSheet(QStringLiteral(":/sprites/explorer_a.png"));
-        explorerB->setSpriteSheet(QStringLiteral(":/sprites/explorer_b.png"));
+        explorerA->setSpriteSheet(QStringLiteral(":/sprites/trainer1.png"));
+        explorerB->setSpriteSheet(QStringLiteral(":/sprites/trainer2.png"));
         scene->addItem(explorerA);
         scene->addItem(explorerB);
 
@@ -887,4 +891,89 @@ void Level::requestClueLevel4()
     QStringList pages;
     pages.append(text);
     emit dialogueRequested(pages, "CLUE - LEVEL 4");
+}
+
+void Level::unloadLevel()
+{
+    heldKeys.clear();
+    qDeleteAll(findChildren<Puzzle*>(QString(), Qt::FindDirectChildrenOnly));
+    puzzles.clear();
+    steppingPuzzle = nullptr;
+    platePuzzle = nullptr;
+    mirrorPuzzle = nullptr;
+    dialPuzzle = nullptr;
+    treasureLock = nullptr;
+
+    delete sigil;
+    sigil = nullptr;
+
+    if (scene)
+        scene->clear();
+
+    explorerA = nullptr;
+    explorerB = nullptr;
+    exitZone = nullptr;
+    gate = nullptr;
+    entranceItem = nullptr;
+    gateItem = nullptr;
+    flashFxItem = nullptr;
+    cannonFxItems.clear();
+    walls.clear();
+    hazards.clear();
+    tileSpikes.clear();
+    patrollers.clear();
+
+    delete tileMap;
+    tileMap = nullptr;
+    delete world;
+    world = nullptr;
+
+    entranceOpen = false;
+    gateWeakened = false;
+    gateCleared = false;
+    flashFxRemaining = 0.0;
+    cannonFxRemaining = 0.0;
+    area1IntroShown = false;
+    area2IntroShown = false;
+    gateIntroShown = false;
+}
+
+void Level::randomizeDemoConfig()
+{
+    if (!tileMap || !explorerA || !explorerB)
+        return;
+
+    auto* rng = QRandomGenerator::global();
+    entranceOpen = (rng->bounded(2) == 1);
+    updateEntranceVisual();
+
+    const int gateState = rng->bounded(3);
+    gateWeakened = (gateState >= 1);
+    gateCleared  = (gateState == 2);
+    updateGateVisual();
+
+    QList<QPoint> walkable;
+    for (int r = 2; r < tileMap->rows() - 2; ++r) {
+        for (int c = 2; c < tileMap->cols() - 2; ++c) {
+            if (tileMap->isWalkableCell(c, r, entranceOpen, gateCleared))
+                walkable.append(QPoint(c, r));
+        }
+    }
+
+    if (!walkable.isEmpty()) {
+        const QPoint cellA = walkable[rng->bounded(walkable.size())];
+        explorerA->setGridPosition(cellA.x(), cellA.y());
+        explorerA->setFacing(static_cast<Explorer::Facing>(rng->bounded(4)));
+
+        QPoint cellB = cellA;
+        for (int attempt = 0; attempt < 20; ++attempt) {
+            const QPoint cand = walkable[rng->bounded(walkable.size())];
+            if (qAbs(cand.x() - cellA.x()) <= 3 && qAbs(cand.y() - cellA.y()) <= 3) {
+                cellB = cand;
+                break;
+            }
+        }
+        explorerB->setGridPosition(cellB.x(), cellB.y());
+        explorerB->setFacing(static_cast<Explorer::Facing>(rng->bounded(4)));
+    }
 }

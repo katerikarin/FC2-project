@@ -14,13 +14,17 @@ SOURCES += \
     Level.cpp \
     LetterDialPuzzle.cpp \
     LetterTrailPuzzle.cpp \
+    LevelSelectWidget.cpp \
     MirrorBeamPuzzle.cpp \
     PatrolHazard.cpp \
     PressurePlatePuzzle.cpp \
     Puzzle.cpp \
+    SaveManager.cpp \
+    SaveSelectWidget.cpp \
     Sigil.cpp \
     SteppingStonePuzzle.cpp \
     TileMap.cpp \
+    TitleScreen.cpp \
     hazard.cpp \
     world.cpp \
     main.cpp \
@@ -34,13 +38,17 @@ HEADERS += \
     Level.h \
     LetterDialPuzzle.h \
     LetterTrailPuzzle.h \
+    LevelSelectWidget.h \
     MirrorBeamPuzzle.h \
     PatrolHazard.h \
     PressurePlatePuzzle.h \
     Puzzle.h \
+    SaveManager.h \
+    SaveSelectWidget.h \
     Sigil.h \
     SteppingStonePuzzle.h \
     TileMap.h \
+    TitleScreen.h \
     hazard.h \
     world.h \
     mainwindow.h

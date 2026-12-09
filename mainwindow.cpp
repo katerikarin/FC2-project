@@ -36,8 +36,30 @@ MainWindow::MainWindow(QWidget *parent)
     setupHud();
     setupOverlayBanner();
     setupDialogueBox();
-    setupTimers();
+    titleScreen = new TitleScreen(scene, view, level, this);
+    connect(titleScreen, &TitleScreen::startRequested, this, [this]() {
+        if (state == GameState::Title) {
+            setState(GameState::SaveSelect);
+        }
+    });
+    saveSelectWidget = new SaveSelectWidget(this);
+    connect(saveSelectWidget, &SaveSelectWidget::slotSelected, this, [this](int slotIndex) {
+        activeSaveSlot = slotIndex;
+        setState(GameState::LevelSelect);
+    });
+    connect(saveSelectWidget, &SaveSelectWidget::backRequested, this, [this]() {
+        setState(GameState::Title);
+    });
 
+    levelSelectWidget = new LevelSelectWidget(this);
+    connect(levelSelectWidget, &LevelSelectWidget::levelConfirmed, this, [this](int levelNumber) {
+        startLevel(levelNumber);
+    });
+    connect(levelSelectWidget, &LevelSelectWidget::backRequested, this, [this]() {
+        setState(GameState::SaveSelect);
+    });
+
+    setupTimers();
     updateOverlayLayout();
     setState(GameState::Title);
 }
@@ -124,6 +146,10 @@ void MainWindow::updateViewportScale() {
     const int scaleY = availH / Config::LogicalViewH;
     const int intScale = qMax(1, qMin(scaleX, scaleY));
     view->setTransform(QTransform::fromScale(intScale, intScale));
+
+    const double zoom = (state == GameState::Title) ? TitleScreen::ShowcaseZoom : 1.0;
+    const double finalScale = intScale * zoom;
+    view->setTransform(QTransform::fromScale(finalScale, finalScale));
 }
 
 void MainWindow::updateCamera() {
@@ -164,6 +190,12 @@ void MainWindow::updateOverlayLayout() {
         dialogueBox->setGeometry(marginX, height() - boxH - 16, width() - marginX * 2, boxH);
         dialogueBox->raise();
     }
+    const QRect fullRect(0, 0, width(), height());
+    if (titleScreen)       titleScreen->syncLayout(fullRect);
+    if (saveSelectWidget)  saveSelectWidget->setGeometry(fullRect);
+    if (levelSelectWidget) levelSelectWidget->setGeometry(fullRect);
+
+
 }
 
 void MainWindow::showBanner(const QString& text) {
@@ -185,23 +217,61 @@ void MainWindow::setState(GameState newState) {
     state = newState;
 
     switch (state) {
-    case GameState::Title:         enterTitle();         break;
-    case GameState::Playing:       enterPlaying();       break;
-    case GameState::LevelComplete: enterLevelComplete(); break;
-    case GameState::NextLevelStub: enterNextLevelStub(); break;
+    case GameState::Title:          enterTitle();           break;
+    case GameState::SaveSelect:     enterSaveSelect();      break;
+    case GameState::LevelSelect:    enterLevelSelect();     break;
+    case GameState::Playing:        enterPlaying();         break;
+    case GameState::LevelComplete:  enterLevelComplete();   break;
+    case GameState::NextLevelStub:
+    case GameState::Victory:        enterNextLevelStub();   break;
     }
 }
 
 void MainWindow::enterTitle() {
-    gameLoopTimer->stop();
     transitionTimer->stop();
-    hud->setLevelText(levelTitle(1));
-    showBanner("RUINS OF THE UNOWN\n\nClick Anywhere to Start Level 1");
+    overlayBanner->hide();
+    hud->hide();
+    saveSelectWidget->hide();
+    levelSelectWidget->hide();
+    titleScreen->startShowcase();
+    updateViewportScale();
+    frameClock.restart();
+    gameLoopTimer->start(Config::TickMs);
+}
+
+void MainWindow::enterSaveSelect() {
+    titleScreen->stopShowcase();
+    levelSelectWidget->hide();
+    hud->hide();
+    saveSelectWidget->refreshSlots();
+    saveSelectWidget->show();
+    saveSelectWidget->raise();
+}
+
+void MainWindow::enterLevelSelect() {
+    titleScreen->stopShowcase();
+    saveSelectWidget->hide();
+    hud->hide();
+    levelSelectWidget->loadProgress(SaveManager::loadSlot(activeSaveSlot));
+    levelSelectWidget->show();
+    levelSelectWidget->raise();
 }
 
 void MainWindow::enterPlaying() {
+    titleScreen->stopShowcase();
+    saveSelectWidget->hide();
+    levelSelectWidget->hide();
     transitionTimer->stop();
     overlayBanner->hide();
+    hud->show();
+
+    // Reclaim keyboard focus from QPushButtons so Arrow keys & Enter work in-game
+    if (QWidget* focused = QApplication::focusWidget()) {
+        focused->clearFocus();
+    }
+    this->setFocus(Qt::OtherFocusReason);
+
+    updateViewportScale();
     frameClock.restart();
     gameLoopTimer->start(Config::TickMs);
 }
@@ -216,6 +286,13 @@ void MainWindow::enterLevelComplete() {
     showBanner(QString("LEVEL %1 COMPLETE!\nSigil %1 Collected.\n\nProceeding to next area...")
                    .arg(currentLevelNumber));
     transitionTimer->start(Config::CompleteBannerMs);   // L1-18
+
+    SaveManager::recordLevelClear(
+        activeSaveSlot,
+        currentLevelNumber,
+        static_cast<int>(levelElapsedSec), // or static_cast<int>(hud->elapsedMs() / 1000) if HUDWidget uses elapsedMs()
+        persistentClues.size()
+        );
 }
 
 void MainWindow::enterNextLevelStub() {
@@ -309,14 +386,21 @@ void MainWindow::keyReleaseEvent(QKeyEvent* event) {
 // ========================================================================
 
 void MainWindow::onGameTick() {
+    const double dt = frameClock.restart() / 1000.0;
+    if (state == GameState::Title) {
+        titleScreen->update(dt);
+        return;
+    }
+
     if (state != GameState::Playing) return;
+
+    levelElapsedSec += dt;
 
     if (dialogueBox && dialogueBox->isActive()) {
         frameClock.restart();
         return;
     }
 
-    const double dt = frameClock.restart() / 1000.0;
     level->update(dt);
     updateCamera();
 
@@ -358,6 +442,7 @@ bool MainWindow::isLevelWon() const {
 
 void MainWindow::startLevel(int levelNumber) {
     currentLevelNumber = levelNumber;
+    levelElapsedSec = 0.0;
     setWindowTitle(QString("Ruins of the Unown - Level %1").arg(levelNumber));
     hud->setLevelText(levelTitle(levelNumber));
 

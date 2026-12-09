@@ -21,6 +21,11 @@
         <file alias="spikes.png">assets/sprites/spikes.png</file>
         <file alias="poison_spill.png">assets/sprites/poison_spill.png</file>
         <file alias="sigil_light.png">assets/sprites/sigil_light.png</file>
+        <file alias="click_to_start_black.png">assets/sprites/click_to_start_black.png</file>
+        <file alias="click_to_start_white.png">assets/sprites/click_to_start_white.png</file>
+        <file alias="title_logo.png">assets/sprites/title_logo.png</file>
+        <file alias="save_card_normal.png">assets/sprites/save_card_normal.png</file>
+        <file alias="btn_pixel.png">assets/sprites/btn_pixel.png</file>
     </qresource>
     <qresource prefix="/fx">
         <file alias="flash_glow.png">assets/fx/flash_glow.png</file>
