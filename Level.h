@@ -19,6 +19,7 @@
 #include "PressurePlatePuzzle.h"
 #include "MirrorBeamPuzzle.h"
 #include "LetterDialPuzzle.h"
+#include "PatrolHazard.h"
 
 // Holds everything inside one level: the two explorers, the walls, the exit and the puzzles.
 // MainWindow calls update() every game tick and reset() when the level restarts.
@@ -78,6 +79,7 @@ private:
     LetterDialPuzzle* dialPuzzle = nullptr;
     LetterDialPuzzle* treasureLock = nullptr;
     QList<TileSpikeHazard*> tileSpikes;
+    QList<PatrolHazard*> patrollers;    // moving hazards, they start on P in the map
 
     QGraphicsPixmapItem* entranceItem = nullptr;
     QPixmap entranceSheet;

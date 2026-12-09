@@ -124,6 +124,15 @@ void Level::loadLevel(int levelNumber)
             scene->addItem(spike);
         }
 
+        // moving hazards (P): they float left and right until they hit a wall
+        QList<QPoint> patrolCells = tileMap->cellsWith('P');
+        for (int i = 0; i < patrolCells.size(); i++) {
+            PatrolHazard* patroller = new PatrolHazard(tileMap, patrolCells[i]);
+            patrollers.append(patroller);
+            hazards.append(patroller);
+            scene->addItem(patroller);
+        }
+
         // the level's sigil sits at L, its number is the level number
         const QPointF sigilCenter = tileMap->sigilPos() + QPointF(TileMap::TileSize / 2.0, TileMap::TileSize / 2.0);
         sigil = new Sigil(scene, levelNumber, int(sigilCenter.x()), int(sigilCenter.y()), this);
@@ -277,6 +286,9 @@ void Level::update(double elapsedSeconds)
         explorerB->animate(explorerB->pos() - oldB, elapsedSeconds);
     }
 
+    // move the patrollers first so the damage check uses where they are now
+    for (int i = 0; i < patrollers.size(); i++)
+        patrollers[i]->move();
     for (int i = 0; i < hazards.size(); i++)
         hazards[i]->update(explorerA, explorerB);
 
@@ -308,6 +320,8 @@ void Level::reset()
 
     for (int i = 0; i < hazards.size(); i++)
         hazards[i]->reset();
+    for (int i = 0; i < patrollers.size(); i++)
+        patrollers[i]->backToStart();
 
     for (int i = 0; i < puzzles.size(); i++)
         puzzles[i]->reset();

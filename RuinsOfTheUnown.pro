@@ -15,6 +15,7 @@ SOURCES += \
     LetterDialPuzzle.cpp \
     LetterTrailPuzzle.cpp \
     MirrorBeamPuzzle.cpp \
+    PatrolHazard.cpp \
     PressurePlatePuzzle.cpp \
     Puzzle.cpp \
     Sigil.cpp \
@@ -34,6 +35,7 @@ HEADERS += \
     LetterDialPuzzle.h \
     LetterTrailPuzzle.h \
     MirrorBeamPuzzle.h \
+    PatrolHazard.h \
     PressurePlatePuzzle.h \
     Puzzle.h \
     Sigil.h \
