@@ -15,6 +15,7 @@ SOURCES += \
     Level.cpp \
     LetterDialPuzzle.cpp \
     LetterTrailPuzzle.cpp \
+    LevelCompleteWidget.cpp \
     LevelSelectWidget.cpp \
     MirrorBeamPuzzle.cpp \
     PatrolHazard.cpp \
@@ -40,6 +41,7 @@ HEADERS += \
     Level.h \
     LetterDialPuzzle.h \
     LetterTrailPuzzle.h \
+    LevelCompleteWidget.h \
     LevelSelectWidget.h \
     MirrorBeamPuzzle.h \
     PatrolHazard.h \

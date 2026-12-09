@@ -242,6 +242,16 @@ void LevelSelectWidget::paintEvent(QPaintEvent* event)
     Q_UNUSED(event);
     QPainter p(this);
     p.fillRect(rect(), QColor(10, 15, 13, 225));
+    QPixmap nodeSheet(QStringLiteral(":/sprites/level_nodes_sheet.png"));
+    if (!nodeSheet.isNull()) {
+        const int frameSize = nodeSheet.height(); // 96x96 per frame
+        for (int i = 0; i < 5; ++i) {
+            const QPointF c = nodeCenter(i);
+            const QPixmap icon = nodeSheet.copy(i * frameSize, 0, frameSize, frameSize)
+                                     .scaled(56, 56, Qt::KeepAspectRatio, Qt::FastTransformation);
+            p.drawPixmap(static_cast<int>(c.x()) - 28, static_cast<int>(c.y()) - 28, icon);
+        }
+    }
 
     // Draw ancient stone path connecting nodes 1 -> 5
     for (int i = 0; i < 4; ++i) {

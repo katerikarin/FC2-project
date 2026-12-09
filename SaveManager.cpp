@@ -1,12 +1,12 @@
 #include "SaveManager.h"
+#include <QCoreApplication>
 #include <QDir>
 #include <QFile>
-#include <QStandardPaths>
 #include <QTextStream>
 
 QString SaveManager::slotFilePath(int slotIndex)
 {
-    const QString baseDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    const QString baseDir = QCoreApplication::applicationDirPath() + QStringLiteral("/saves");
     QDir().mkpath(baseDir);
     return baseDir + QStringLiteral("/save%1.txt").arg(qBound(1, slotIndex, 3));
 }
@@ -18,7 +18,7 @@ SaveSlotData SaveManager::loadSlot(int slotIndex)
 
     QFile file(slotFilePath(data.slotIndex));
     if (!file.exists() || !file.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        return data; // exists = false -> fresh slot
+        return data;
     }
 
     data.exists = true;
@@ -87,7 +87,7 @@ void SaveManager::recordLevelClear(int slotIndex, int levelNumber, int elapsedSe
 
     const int idx = levelNumber - 1;
     data.levelCleared[idx] = true;
-    data.totalClues += qMax(0, cluesEarned);
+    data.totalClues = qMax(data.totalClues, qMax(0, cluesEarned));
 
     if (elapsedSeconds > 0 && (data.bestTimeSec[idx] == 0 || elapsedSeconds < data.bestTimeSec[idx])) {
         data.bestTimeSec[idx] = elapsedSeconds;

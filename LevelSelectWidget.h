@@ -47,6 +47,8 @@ private:
     QPointF m_walkStart;
     QPointF m_walkEnd;
     QVariantAnimation* m_walkAnim = nullptr;
+    std::array<QPixmap, 5> m_nodeIcons;
+
 };
 
 #endif // LEVELSELECTWIDGET_H
