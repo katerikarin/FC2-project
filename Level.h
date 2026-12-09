@@ -18,6 +18,7 @@
 #include "SteppingStonePuzzle.h"
 #include "PressurePlatePuzzle.h"
 #include "MirrorBeamPuzzle.h"
+#include "LetterDialPuzzle.h"
 
 // Holds everything inside one level: the two explorers, the walls, the exit and the puzzles.
 // MainWindow calls update() every game tick and reset() when the level restarts.
@@ -73,6 +74,7 @@ private:
     void updateFlashEffect(double elapsedSeconds);
     PressurePlatePuzzle* platePuzzle = nullptr;
     MirrorBeamPuzzle* mirrorPuzzle = nullptr;
+    LetterDialPuzzle* dialPuzzle = nullptr;
     QList<TileSpikeHazard*> tileSpikes;
 
     QGraphicsPixmapItem* entranceItem = nullptr;

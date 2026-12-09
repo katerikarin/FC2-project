@@ -197,6 +197,15 @@ void Level::buildLevel4Puzzles()
     puzzles.append(mirrorPuzzle);
     connect(mirrorPuzzle, &MirrorBeamPuzzle::wrongCrystal, this, &Level::onPuzzleMistake);
     connect(mirrorPuzzle, &Puzzle::solved, this, &Level::openEntrance);
+
+    // Area 2: the dial chamber. The three dials have to spell G O L (the letters of
+    // sigils 1, 2 and 3 in order), then both trainers stand on the golden plates.
+    // That makes Sigil 4 appear.
+    dialPuzzle = new LetterDialPuzzle(scene, tileMap->cellsWith('K'), "GOL",
+                                      tileMap->finalPlateRectA(), tileMap->finalPlateRectB(), this);
+    puzzles.append(dialPuzzle);
+    connect(dialPuzzle, &LetterDialPuzzle::wrongWord, this, &Level::onPuzzleMistake);
+    connect(dialPuzzle, &Puzzle::solved, sigil, &Sigil::appear);
 }
 
 void Level::update()
