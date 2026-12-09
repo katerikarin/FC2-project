@@ -136,6 +136,7 @@ void Level::loadLevel(int levelNumber)
         QList<QPoint> patrolCells = tileMap->cellsWith('P');
         for (int i = 0; i < patrolCells.size(); i++) {
             PatrolHazard* patroller = new PatrolHazard(tileMap, patrolCells[i]);
+            patroller->setWaterLook(levelNumber == 3);   // level 3 is flooded, so a water creature patrols
             patrollers.append(patroller);
             hazards.append(patroller);
             scene->addItem(patroller);
@@ -149,6 +150,8 @@ void Level::loadLevel(int levelNumber)
         // the puzzles are different in every level
         if (levelNumber == 1)
             buildLevel1Puzzles();
+        else if (levelNumber == 3)
+            buildLevel3Puzzles();
         else if (levelNumber == 4)
             buildLevel4Puzzles();
         else if (levelNumber == 5)
@@ -205,6 +208,57 @@ void Level::buildLevel1Puzzles()
     puzzles.append(platePuzzle);
     connect(platePuzzle, &PressurePlatePuzzle::wrongPlateTriggered, this, &Level::onWrongPlateTriggered);
     connect(platePuzzle, &Puzzle::solved, sigil, &Sigil::appear);
+}
+
+// level 3 (flooded route): the pump hall, then the tidal channel
+void Level::buildLevel3Puzzles()
+{
+    // shallow puddles on the floor, only for looks (W in the map)
+    QList<QPoint> puddles = tileMap->cellsWith('W');
+    for (int i = 0; i < puddles.size(); i++) {
+        QGraphicsEllipseItem* puddle = new QGraphicsEllipseItem(2, 6, TileMap::TileSize - 4, TileMap::TileSize - 12);
+        puddle->setPos(puddles[i].x() * TileMap::TileSize, puddles[i].y() * TileMap::TileSize);
+        puddle->setBrush(QBrush(QColor(110, 190, 225, 150)));
+        puddle->setPen(QPen(Qt::NoPen));
+        puddle->setZValue(0.8);
+        scene->addItem(puddle);
+    }
+
+    // Area 1: the pump hall. The basins have to be filled in the order of sigil 1 then sigil 2
+    // (the letters G and O from the top bar). The four basins are carved O, A, G, E from left to right.
+    QString answer = Sigil::letterFor(1) + Sigil::letterFor(2);
+    basinPuzzle = new BasinPuzzle(scene, tileMap, "OAGE", answer, this);
+    puzzles.append(basinPuzzle);
+    connect(basinPuzzle, &BasinPuzzle::wrongBasin, this, &Level::onWrongBasin);
+    connect(basinPuzzle, &BasinPuzzle::pumpIsOff, this, &Level::onPumpIsOff);
+    connect(basinPuzzle, &Puzzle::solved, this, &Level::onBasinsFilled);
+
+    // Area 2: the tidal channel. One band of water covers the T cells, trainers swept away land
+    // on the row under it. Flash on the moon stone holds the tide back while both trainers cross.
+    QList<QPoint> water = tileMap->cellsWith('T');
+    if (water.size() == 0)
+        return;
+    int minCol = water[0].x();
+    int maxCol = water[0].x();
+    int minRow = water[0].y();
+    int maxRow = water[0].y();
+    for (int i = 1; i < water.size(); i++) {
+        minCol = qMin(minCol, water[i].x());
+        maxCol = qMax(maxCol, water[i].x());
+        minRow = qMin(minRow, water[i].y());
+        maxRow = qMax(maxRow, water[i].y());
+    }
+    int t = TileMap::TileSize;
+    QRectF band(minCol * t, minRow * t, (maxCol - minCol + 1) * t, (maxRow - minRow + 1) * t);
+    TideHazard* tide = new TideHazard(band, maxRow + 1);
+    tides.append(tide);
+    hazards.append(tide);
+    scene->addItem(tide);
+
+    tidePuzzle = new TideCrossingPuzzle(scene, tileMap, tide, this);
+    puzzles.append(tidePuzzle);
+    connect(tidePuzzle, &Puzzle::solved, sigil, &Sigil::appear);
+    connect(tidePuzzle, &Puzzle::solved, this, &Level::onTideSettled);
 }
 
 // level 4 (ruined tower): mirror hall then the letter dials
@@ -295,6 +349,11 @@ void Level::update(double elapsedSeconds)
     // move the patrollers first so the damage check uses where they are now
     for (int i = 0; i < patrollers.size(); i++)
         patrollers[i]->move();
+    // level 3: the tide cycle and the pump timer
+    for (int i = 0; i < tides.size(); i++)
+        tides[i]->advance(elapsedSeconds);
+    if (basinPuzzle != nullptr)
+        basinPuzzle->advance(elapsedSeconds);
     for (int i = 0; i < hazards.size(); i++)
         hazards[i]->update(explorerA, explorerB);
 
@@ -358,6 +417,7 @@ void Level::reset()
     area2IntroShown = false;
     corridorIntroShown = false;
     gateIntroShown = false;
+    pumpHintShown = false;
 }
 
 void Level::clearHeldKeys()
@@ -555,7 +615,12 @@ void Level::triggerFlash()
     }
 
     // level 4: if trainer 1 is on the lens, Flash shoots the light beam
-    if (mirrorPuzzle != nullptr && !mirrorPuzzle->isSolved()) {
+    // level 3: Flash on the pump plate starts the pump, Flash on the moon stone holds the tide back
+    if (basinPuzzle != nullptr && basinPuzzle->startPump(explorerA)) {
+        // the pump runs now
+    } else if (tidePuzzle != nullptr && tidePuzzle->calmTide(explorerA)) {
+        // the tide is calm for a few seconds
+    } else if (mirrorPuzzle != nullptr && !mirrorPuzzle->isSolved()) {
         mirrorPuzzle->fireBeam(explorerA);
     } else if (darkPuzzle != nullptr && !darkPuzzle->isSolved()) {
         darkPuzzle->lightPath(explorerA);
@@ -634,6 +699,45 @@ void Level::onMirrorTimeUp()
     emit dialogueRequested(pages, "MIRROR HALL");
 }
 
+// level 3: both basins are full, the rock entrance to the channel opens
+void Level::onBasinsFilled()
+{
+    openEntrance();
+    QStringList pages;
+    pages.append("G and O. The two basins fill, the pump hums and the rock entrance grinds open!");
+    pages.append("Beyond it the tide is coming in. Both Trainers have to cross the channel.");
+    emit dialogueRequested(pages, "THE PUMP HALL");
+}
+
+// level 3 mistake: wrong basin. It overflows, both trainers lose 10 HP and the order starts again
+void Level::onWrongBasin()
+{
+    explorerA->takeDamage(10);
+    explorerB->takeDamage(10);
+    QStringList pages;
+    pages.append("Wrong basin! It overflows and the cold water hits both of you (-10 HP).\nAll basins drained. Fill them in the order of your first two sigils (top bar).");
+    emit dialogueRequested(pages, "THE PUMP HALL");
+}
+
+// the cannon hit a basin but the pump was not running (shown once, then it stays quiet)
+void Level::onPumpIsOff()
+{
+    if (pumpHintShown)
+        return;
+    pumpHintShown = true;
+    QStringList pages;
+    pages.append("The water drains away, the pump is off.\nTrainer 1: stand on the pump plate and press [E]. It runs for 7 seconds.");
+    emit dialogueRequested(pages, "THE PUMP HALL");
+}
+
+// level 3: both trainers crossed, the tide settles and Sigil 3 rises
+void Level::onTideSettled()
+{
+    QStringList pages;
+    pages.append("The tide settles. Something glows on the north bank, Sigil 3 rose out of the water!");
+    emit dialogueRequested(pages, "THE TIDAL CHANNEL");
+}
+
 // level 5: the treasure lock opens the vault, no water cannon needed
 void Level::openTreasure()
 {
@@ -690,6 +794,10 @@ void Level::triggerWaterCannon()
             break;
         }
 
+        // level 3: a basin stops the water and gets filled (or the wrong one overflows)
+        if (basinPuzzle != nullptr && basinPuzzle->cannonHit(QPoint(col, row)))
+            break;
+
         if (!canStepToCell(col, row))
             break;
 
@@ -742,6 +850,10 @@ void Level::checkDialogueTriggers()
 {
     if (tileMap == nullptr || explorerA == nullptr || explorerB == nullptr)
         return;
+    if (currentLevel == 3) {
+        checkLevel3Dialogue();
+        return;
+    }
     if (currentLevel == 4) {
         checkLevel4Dialogue();
         return;
@@ -812,6 +924,10 @@ void Level::requestClue()
 {
     if (tileMap == nullptr)
         return;
+    if (currentLevel == 3) {
+        requestClueLevel3();
+        return;
+    }
     if (currentLevel == 4) {
         requestClueLevel4();
         return;
@@ -852,6 +968,63 @@ void Level::requestClue()
             },
             QStringLiteral("CLUE — EXIT"));
     }
+}
+
+// level 3 messages: one at the start, one when they get to the channel, one at the gate
+void Level::checkLevel3Dialogue()
+{
+    if (!area1IntroShown) {
+        area1IntroShown = true;
+        QStringList pages;
+        pages.append("The Flooded Route. Four stone basins stand in a flooded pump hall, each carved with an Unown letter.");
+        pages.append("A carving says: Fill the basin of the first seal, then the basin of the second.\nThe seals you carry are the letters in the top bar.");
+        pages.append("Trainer 1: stand on the pump plate and press [E]. The pump runs for 7 seconds.\nTrainer 2: face a basin and press [Enter] to shoot Water Cannon (3 tiles).");
+        pages.append("A wrong basin overflows: both lose 10 HP. Watch out for the wild water Pokemon drifting in the hall!");
+        emit dialogueRequested(pages, "AREA 1 - PUMP HALL");
+        return;
+    }
+
+    QPoint cellA = explorerA->gridCell();
+    QPoint cellB = explorerB->gridCell();
+
+    // the tidal channel is rows 13 to 16, the moon stone bank is below it
+    if (entranceOpen && !area2IntroShown && (cellA.y() <= 19 || cellB.y() <= 19)) {
+        area2IntroShown = true;
+        QStringList pages;
+        pages.append("A wide channel of water blocks the way north. Every few seconds the tide floods it\nand sweeps you back to this bank (-10 HP). The water ripples just before it floods.");
+        pages.append("Trainer 1: stand on the moon stone and press [E]. Flash holds the tide back for 6 seconds.\nBoth Trainers have to cross before it runs out. A wild water Pokemon patrols the north bank.");
+        emit dialogueRequested(pages, "AREA 2 - TIDAL CHANNEL");
+        return;
+    }
+
+    bool nearGateA = (cellA.y() <= 4 && cellA.x() >= 5 && cellA.x() <= 9);
+    bool nearGateB = (cellB.y() <= 4 && cellB.x() >= 5 && cellB.x() <= 9);
+    if (!gateIntroShown && gateWeakened && !gateCleared && (nearGateA || nearGateB)) {
+        gateIntroShown = true;
+        QStringList pages;
+        pages.append("Sigil 3 cracked the sealed gate!\nFace Trainer 2 up at the gate and press [Enter] to break it with Water Cannon.");
+        emit dialogueRequested(pages, "BOULDER GATE");
+    }
+}
+
+// what the H key says in level 3, depending on how far the players are
+void Level::requestClueLevel3()
+{
+    QString text;
+    if (!entranceOpen)
+        text = "Fill the basin of sigil 1, then the basin of sigil 2 (letters in the top bar).\nTrainer 1 stands on the pump plate and presses [E]; Trainer 2 shoots Water Cannon at the basins within 7 seconds.";
+    else if (tidePuzzle != nullptr && !tidePuzzle->isSolved())
+        text = "Trainer 1 stands on the moon stone and presses [E] to hold the tide back for 6 seconds.\nBoth Trainers must reach the north bank before it runs out.";
+    else if (!gateWeakened && !gateCleared)
+        text = "Sigil 3 rose near the north bank, go pick it up!";
+    else if (!gateCleared)
+        text = "The gate is cracked! Move Trainer 2 under it,\nface Up, and press [Enter] to break it with Water Cannon.";
+    else
+        text = "The way is clear! Walk both Trainers into the exit at the top.";
+
+    QStringList pages;
+    pages.append(text);
+    emit dialogueRequested(pages, "CLUE - LEVEL 3");
 }
 
 // level 4 messages: one at the start, one when they reach the dial chamber, one at the gate
@@ -934,6 +1107,8 @@ void Level::unloadLevel()
     dialPuzzle = nullptr;
     treasureLock = nullptr;
     darkPuzzle = nullptr;
+    basinPuzzle = nullptr;
+    tidePuzzle = nullptr;
 
     delete sigil;
     sigil = nullptr;
@@ -953,6 +1128,7 @@ void Level::unloadLevel()
     hazards.clear();
     tileSpikes.clear();
     patrollers.clear();
+    tides.clear();
 
     delete tileMap;
     tileMap = nullptr;
@@ -968,6 +1144,7 @@ void Level::unloadLevel()
     area2IntroShown = false;
     corridorIntroShown = false;
     gateIntroShown = false;
+    pumpHintShown = false;
 }
 
 void Level::randomizeDemoConfig()
