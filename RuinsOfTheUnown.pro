@@ -13,6 +13,7 @@ SOURCES += \
     HUDWidget.cpp \
     Level.cpp \
     LetterTrailPuzzle.cpp \
+    MirrorBeamPuzzle.cpp \
     PressurePlatePuzzle.cpp \
     Puzzle.cpp \
     Sigil.cpp \
@@ -30,6 +31,7 @@ HEADERS += \
     HUDWidget.h \
     Level.h \
     LetterTrailPuzzle.h \
+    MirrorBeamPuzzle.h \
     PressurePlatePuzzle.h \
     Puzzle.h \
     Sigil.h \
