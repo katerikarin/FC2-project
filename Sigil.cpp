@@ -47,7 +47,7 @@ void Sigil::update(Explorer* a, Explorer* b)
 
     updateAnimation();
 
-    if (a->collidesWithItem(item) || b->collidesWithItem(item)) {
+    if (a->bodyRect().intersects(item->sceneBoundingRect())|| b->bodyRect().intersects(item->sceneBoundingRect())) {
         taken = true;
         item->hide();
         emit collected(clueId);

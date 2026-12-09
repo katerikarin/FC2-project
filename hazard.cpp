@@ -22,7 +22,7 @@ int Hazard::getDamage() const
 bool Hazard::touches(Explorer* explorer) const
 {
     QRectF box = sceneBoundingRect().adjusted(HITBOX_INSET, HITBOX_INSET, -HITBOX_INSET, -HITBOX_INSET);
-    return box.intersects(explorer->sceneBoundingRect());
+    return box.intersects(explorer->bodyRect());
 }
 
 void Hazard::tryHurt(Explorer* explorer, QElapsedTimer& cooldown)

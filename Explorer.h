@@ -21,6 +21,8 @@ public:
     // Grid-based movement with smooth visual interpolation
     void setGridPosition(int col, int row);
     QPoint gridCell() const { return currentCell; }
+    QPoint destinationCell() const { return targetCell; }
+    QRectF bodyRect() const { return QRectF(pos(), QSizeF(tilePx, tilePx)); }
     Facing facingDirection() const { return facing; }
     void setFacing(Facing dir);
 
@@ -39,6 +41,8 @@ public:
     void reset();
 
     QRectF boundingRect() const override;
+
+
 
 protected:
     void paint(QPainter* painter, const QStyleOptionGraphicsItem* option, QWidget* widget) override;
