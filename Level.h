@@ -24,6 +24,7 @@
 #include "BasinPuzzle.h"
 #include "TideHazard.h"
 #include "TideCrossingPuzzle.h"
+#include "StrengthPuzzle.h"
 
 // Holds everything inside one level: the two explorers, the walls, the exit and the puzzles.
 // MainWindow calls update() every game tick and reset() when the level restarts.
@@ -73,6 +74,9 @@ private slots:
     void onWrongBasin();
     void onPumpIsOff();
     void onTideSettled();
+    void onGotMachop();
+    void onBouldersReset();
+    void openTowerExit();
 
 private:
     QGraphicsRectItem* addWall(int x, int y, int w, int h);
@@ -94,6 +98,7 @@ private:
     BasinPuzzle* basinPuzzle = nullptr;           // level 3: pump hall
     TideCrossingPuzzle* tidePuzzle = nullptr;     // level 3: tidal channel
     QList<TideHazard*> tides;                     // level 3: the flooding water
+    StrengthPuzzle* strengthPuzzle = nullptr;
     QList<TileSpikeHazard*> tileSpikes;
     QList<PatrolHazard*> patrollers;    // moving hazards, they start on P in the map
 
@@ -151,6 +156,7 @@ private:
     bool area1IntroShown = false;
     bool area2IntroShown = false;
     bool corridorIntroShown = false;
+    bool boulderIntroShown = false;
     bool gateIntroShown = false;
     bool pumpHintShown = false;     // level 3: the 'pump is off' message only shows once
 };

@@ -28,6 +28,7 @@ SOURCES += \
     SteppingStonePuzzle.cpp \
     TideCrossingPuzzle.cpp \   
     TideHazard.cpp \
+    StrengthPuzzle.cpp \
     TileMap.cpp \
     TitleScreen.cpp \
     hazard.cpp \
@@ -57,6 +58,7 @@ HEADERS += \
     SteppingStonePuzzle.h \
     TideCrossingPuzzle.h \
     TideHazard.h \
+    StrengthPuzzle.h \
     TileMap.h \
     TitleScreen.h \
     hazard.h \

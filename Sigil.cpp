@@ -30,7 +30,7 @@ Sigil::Sigil(QGraphicsScene* scene, int clueId, int x, int y, QObject* parent)
         // of this sigil goes on top (sigil 1 shows G, sigil 2 shows O ...)
         QString letter = letterFor(clueId);
         if (letter != "") {
-            QGraphicsEllipseItem* coin = new QGraphicsEllipseItem(-6, -6, 12, 12, item);
+            coin = new QGraphicsEllipseItem(-6, -6, 12, 12, item);
             coin->setBrush(QBrush(QColor("#fdf0c0")));
             coin->setPen(QPen(QColor("#9c6b1e"), 1));
 
@@ -49,6 +49,15 @@ Sigil::Sigil(QGraphicsScene* scene, int clueId, int x, int y, QObject* parent)
     }
 
     scene->addItem(item);
+}
+
+void Sigil::setSprite(const QString& path)
+{
+    sheet.load(path);
+    if (spriteItem != nullptr && !sheet.isNull())
+        spriteItem->setPixmap(sheet.copy(0, 0, 24, 24));
+    if (coin != nullptr)
+        coin->hide();
 }
 
 void Sigil::updateAnimation()

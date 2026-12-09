@@ -278,13 +278,23 @@ void Level::buildLevel4Puzzles()
 
     // Area 3: the dial chamber. The three dials have to spell G O L (the letters of
     // sigils 1, 2 and 3 in order), then both trainers stand on the golden plates.
-    // That makes Sigil 4 appear.
+    // That makes a Poke Ball with Machop appear for Trainer 2.
     dialPuzzle = new LetterDialPuzzle(scene, tileMap->cellsWith('K'), "GOL",
                                       tileMap->finalPlateRectA(), tileMap->finalPlateRectB(), this);
     dialPuzzle->setLinked(true);   // turning a dial also turns the one on its right
     puzzles.append(dialPuzzle);
     connect(dialPuzzle, &LetterDialPuzzle::wrongWord, this, &Level::onPuzzleMistake);
-    connect(dialPuzzle, &Puzzle::solved, sigil, &Sigil::appear);
+
+    // Area 4: the boulder room. Trainer 2 pushes the boulders into the holes with Machop's
+    // Strength. The Master Ball behind them is this level's clue (it counts as sigil 4, letter D)
+    strengthPuzzle = new StrengthPuzzle(scene, tileMap, this);
+    puzzles.append(strengthPuzzle);
+    connect(dialPuzzle, &Puzzle::solved, strengthPuzzle, &StrengthPuzzle::showPokeBall);
+    connect(strengthPuzzle, &StrengthPuzzle::gotMachop, this, &Level::onGotMachop);
+    connect(strengthPuzzle, &StrengthPuzzle::gotMachop, sigil, &Sigil::appear);
+    connect(strengthPuzzle, &StrengthPuzzle::bouldersReset, this, &Level::onBouldersReset);
+    connect(sigil, &Sigil::collected, this, &Level::openTowerExit);
+    sigil->setSprite(":/sprites/master_ball.png");
 }
 
 // level 5 (treasure chamber): the final lock uses the clues from all 4 levels.
@@ -416,6 +426,7 @@ void Level::reset()
     area1IntroShown = false;
     area2IntroShown = false;
     corridorIntroShown = false;
+    boulderIntroShown = false;
     gateIntroShown = false;
     pumpHintShown = false;
 }
@@ -543,6 +554,8 @@ bool Level::hitsWall(Explorer* explorer)
 bool Level::canStepToCell(int col, int row) const
 {
     if (tileMap == nullptr)
+        return false;
+    if (strengthPuzzle != nullptr && strengthPuzzle->blocks(col, row))
         return false;
     return tileMap->isWalkableCell(col, row, entranceOpen, gateCleared);
 }
@@ -736,6 +749,28 @@ void Level::onTideSettled()
     QStringList pages;
     pages.append("The tide settles. Something glows on the north bank, Sigil 3 rose out of the water!");
     emit dialogueRequested(pages, "THE TIDAL CHANNEL");
+// level 4: trainer 2 picked up the poke ball from the dial chamber
+void Level::onGotMachop()
+{
+    QStringList pages;
+    pages.append("Trainer 2 got a Poke Ball. Machop is inside!");
+    pages.append("Machop knows Strength. Trainer 2: face a boulder and press [Enter] to push it one tile.\nFill the holes in the room above to reach the Master Ball.");
+    emit dialogueRequested(pages, "MACHOP");
+}
+
+void Level::onBouldersReset()
+{
+    QStringList pages;
+    pages.append("The red rune glows and the boulders roll back to where they started.");
+    emit dialogueRequested(pages, "BOULDER ROOM");
+}
+
+// level 4: the master ball opens the way out, no water cannon in this level
+void Level::openTowerExit()
+{
+    gateWeakened = true;
+    gateCleared = true;
+    updateGateVisual();
 }
 
 // level 5: the treasure lock opens the vault, no water cannon needed
@@ -769,6 +804,12 @@ void Level::triggerWaterCannon()
 {
     if (explorerB == nullptr || tileMap == nullptr)
         return;
+
+    // level 4: trainer 2 has Machop instead, Enter pushes a boulder with Strength
+    if (strengthPuzzle != nullptr) {
+        strengthPuzzle->push(explorerB, explorerA);
+        return;
+    }
 
     cannonFxDir = explorerB->facingDirection();
     int dx = 0;
@@ -915,6 +956,12 @@ void Level::showSigilLetter(int clueId)
 {
     QString letter = Sigil::letterFor(clueId);
     QStringList pages;
+    if (currentLevel == 4) {
+        pages.append(QString("You got the Master Ball! The Unown letter %1 is carved on it.").arg(letter));
+        pages.append("The stone door at the top of the tower slides open. Walk both Trainers out.");
+        emit dialogueRequested(pages, "MASTER BALL");
+        return;
+    }
     pages.append(QString("You got Sigil %1! The Unown letter %2 is carved on it.").arg(clueId).arg(letter));
     pages.append("Remember it. Your letters stay in the top bar, a sealed door later will ask for them.");
     emit dialogueRequested(pages, QString("SIGIL %1").arg(clueId));
@@ -1044,8 +1091,8 @@ void Level::checkLevel4Dialogue()
     QPoint cellA = explorerA->gridCell();
     QPoint cellB = explorerB->gridCell();
 
-    // the dark corridor is rows 15 to 23, between the rock entrance and the dial chamber
-    if (entranceOpen && !corridorIntroShown && (cellA.y() <= 23 || cellB.y() <= 23)) {
+    // the dark corridor is rows 24 to 32, between the rock entrance and the dial chamber
+    if (entranceOpen && !corridorIntroShown && (cellA.y() <= 32 || cellB.y() <= 32)) {
         corridorIntroShown = true;
         QStringList pages;
         pages.append("This hall is pitch dark. Most of the floor stones are broken and drop you back down.");
@@ -1054,8 +1101,8 @@ void Level::checkLevel4Dialogue()
         return;
     }
 
-    // the dial chamber starts above row 14
-    if (entranceOpen && !area2IntroShown && (cellA.y() <= 13 || cellB.y() <= 13)) {
+    // the dial chamber starts above row 23
+    if (entranceOpen && !area2IntroShown && (cellA.y() <= 22 || cellB.y() <= 22)) {
         area2IntroShown = true;
         QStringList pages;
         pages.append("Three stone dials guard the top of the tower, joined by a stone bar.\nStepping on a dial turns it AND the dial on its right.");
@@ -1064,13 +1111,13 @@ void Level::checkLevel4Dialogue()
         return;
     }
 
-    bool nearGateA = (cellA.y() <= 4 && cellA.x() >= 5 && cellA.x() <= 9);
-    bool nearGateB = (cellB.y() <= 4 && cellB.x() >= 5 && cellB.x() <= 9);
-    if (!gateIntroShown && gateWeakened && !gateCleared && (nearGateA || nearGateB)) {
-        gateIntroShown = true;
+    // the boulder room is above row 11
+    if (!boulderIntroShown && (cellA.y() <= 10 || cellB.y() <= 10)) {
+        boulderIntroShown = true;
         QStringList pages;
-        pages.append("Sigil 4 cracked the stone door at the top of the tower!\nFace Trainer 2 up at the door and press [Enter] to break it with Water Cannon.");
-        emit dialogueRequested(pages, "BOULDER GATE");
+        pages.append("Heavy boulders and deep holes. The Master Ball shines at the far end.");
+        pages.append("Only a strong Pokemon can push these. If a boulder gets stuck,\nTrainer 2 can step on the red rune to put them all back.");
+        emit dialogueRequested(pages, "AREA 4 - BOULDER ROOM");
     }
 }
 
@@ -1084,10 +1131,12 @@ void Level::requestClueLevel4()
         text = "Trainer 1 shines Flash from the lantern, the safe stones glow for 2 seconds.\nOne trainer walks while the other one remembers, a wrong stone sends you back down.";
     else if (dialPuzzle != nullptr && !dialPuzzle->isSolved())
         text = "Each dial also turns the one on its right. Set the first dial, then the second, then the third,\nuntil they read your first three sigil letters. Then both stand on the golden plates.";
-    else if (!gateWeakened && !gateCleared)
-        text = "Sigil 4 appeared between the golden plates, go pick it up!";
+    else if (strengthPuzzle != nullptr && !strengthPuzzle->hasMachop())
+        text = "A Poke Ball appeared between the golden plates. Trainer 2 has to pick it up.";
+    else if (strengthPuzzle != nullptr && !strengthPuzzle->isSolved())
+        text = "Trainer 2 pushes boulders with [Enter]. A boulder can only be pushed from behind,\nso line it up under the holes first, then push it up. The red rune resets them.";
     else if (!gateCleared)
-        text = "The stone door is cracked! Move Trainer 2 under the door,\nface Up, and press [Enter] to break it with Water Cannon.";
+        text = "The holes are filled! Walk up and pick up the Master Ball.";
     else
         text = "The way is clear! Walk both Trainers into the exit at the top of the tower.";
 
@@ -1109,6 +1158,7 @@ void Level::unloadLevel()
     darkPuzzle = nullptr;
     basinPuzzle = nullptr;
     tidePuzzle = nullptr;
+    strengthPuzzle = nullptr;
 
     delete sigil;
     sigil = nullptr;
@@ -1143,6 +1193,7 @@ void Level::unloadLevel()
     area1IntroShown = false;
     area2IntroShown = false;
     corridorIntroShown = false;
+    boulderIntroShown = false;
     gateIntroShown = false;
     pumpHintShown = false;
 }
