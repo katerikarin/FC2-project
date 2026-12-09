@@ -128,6 +128,10 @@ void MainWindow::setupScene() {
     level = new Level(scene, this);
     connect(level, &Level::clueCollected, this, &MainWindow::onClueCollected);
     connect(level, &Level::dialogueRequested, this, &MainWindow::onDialogueRequested);
+    connect(level, &Level::level5Completed, this, [this]() {
+        onClueCollected(5);
+        level5CompletedFlag = true;
+    });
 }
 
 void MainWindow::setupHud() {
@@ -336,9 +340,10 @@ void MainWindow::enterLevelComplete() {
     persistentClues.unite(currentLevelClues);
     currentLevelClues.clear();
 
-    const bool nextAvailable = QFile::exists(
-        QStringLiteral(":/maps/level%1.txt").arg(currentLevelNumber + 1)
-    );
+    const int nextLvl = currentLevelNumber + 1;
+    const bool nextAvailable = (nextLvl == 5)
+                                   ? QFile::exists(QStringLiteral(":/maps/level5_phase1.txt"))
+                                   : QFile::exists(QStringLiteral(":/maps/level%1.txt").arg(nextLvl));
 
     levelCompleteWidget->showResults(
         currentLevelNumber,
@@ -376,6 +381,100 @@ bool MainWindow::event(QEvent* event) {
 }
 
 void MainWindow::keyPressEvent(QKeyEvent* event) {
+    // Debug quick-jump: F1..F5 loads Level 1..5 immediately
+    if (!event->isAutoRepeat() && event->key() >= Qt::Key_F1 && event->key() <= Qt::Key_F5) {
+        const int targetLevel = (event->key() - Qt::Key_F1) + 1;
+        if (dialogueBox) dialogueBox->clear();
+        if (levelCompleteWidget) levelCompleteWidget->hide();
+        if (saveSelectWidget) saveSelectWidget->hide();
+        if (levelSelectWidget) levelSelectWidget->hide();
+        startLevel(targetLevel);
+        event->accept();
+        return;
+    }
+
+    if (!event->isAutoRepeat() && event->key() == Qt::Key_Escape && state == GameState::Playing) {
+        if (isPaused) {
+            // Resume
+            isPaused = false;
+            if (pauseMenuWidget) pauseMenuWidget->hide();
+            frameClock.restart();
+            gameLoopTimer->start(Config::TickMs);
+            this->setFocus(Qt::OtherFocusReason);
+        } else {
+            // Open pause popup
+            isPaused = true;
+            level->clearHeldKeys();
+            gameLoopTimer->stop();
+            if (!pauseMenuWidget) {
+                pauseMenuWidget = new QWidget(this);
+                pauseMenuWidget->setStyleSheet(
+                    "background-color: rgba(10, 14, 18, 215);"
+                    );
+                auto* box = new QWidget(pauseMenuWidget);
+                box->setFixedSize(320, 230);
+                box->setStyleSheet(
+                    "background-color: #16201c; border: 3px solid #7fa88c; border-radius: 10px;"
+                    );
+                auto* vlay = new QVBoxLayout(box);
+                vlay->setContentsMargins(24, 20, 24, 20);
+                vlay->setSpacing(12);
+
+                auto* title = new QLabel("PAUSED", box);
+                title->setAlignment(Qt::AlignCenter);
+                title->setStyleSheet("color: #ffde12; font-size: 20px; font-weight: bold; border: none; background: transparent;");
+
+                auto* status = new QLabel("", box);
+                status->setAlignment(Qt::AlignCenter);
+                status->setStyleSheet("color: #9be7b4; font-size: 12px; border: none; background: transparent;");
+
+                auto* resumeBtn = new QPushButton("RESUME", box);
+                auto* settingsBtn = new QPushButton("SETTINGS (COMING SOON)", box);
+                auto* exitBtn = new QPushButton("EXIT TO MAIN MENU", box);
+
+                const QString btnStyle =
+                    "QPushButton { background-color: #234d34; color: #ecf0f1; border: 2px solid #7fa88c;"
+                    " border-radius: 6px; padding: 8px; font-weight: bold; }"
+                    "QPushButton:hover { border-color: #ffde12; color: #ffde12; }";
+                resumeBtn->setStyleSheet(btnStyle);
+                settingsBtn->setStyleSheet(btnStyle);
+                exitBtn->setStyleSheet(btnStyle);
+
+                vlay->addWidget(title);
+                vlay->addWidget(resumeBtn);
+                vlay->addWidget(settingsBtn);
+                vlay->addWidget(exitBtn);
+                vlay->addWidget(status);
+
+                auto* outer = new QVBoxLayout(pauseMenuWidget);
+                outer->addWidget(box, 0, Qt::AlignCenter);
+
+                connect(resumeBtn, &QPushButton::clicked, this, [this, status]() {
+                    status->clear();
+                    isPaused = false;
+                    pauseMenuWidget->hide();
+                    frameClock.restart();
+                    gameLoopTimer->start(Config::TickMs);
+                    this->setFocus(Qt::OtherFocusReason);
+                });
+                connect(settingsBtn, &QPushButton::clicked, this, [status]() {
+                    status->setText("Settings menu coming soon.");
+                });
+                connect(exitBtn, &QPushButton::clicked, this, [this, status]() {
+                    status->clear();
+                    isPaused = false;
+                    pauseMenuWidget->hide();
+                    setState(GameState::Title);
+                });
+            }
+            pauseMenuWidget->setGeometry(rect());
+            pauseMenuWidget->show();
+            pauseMenuWidget->raise();
+        }
+        event->accept();
+        return;
+    }
+
     if (state == GameState::Playing) {
         if (dialogueBox && dialogueBox->isActive()) {
             if (!event->isAutoRepeat() && (event->key() == Qt::Key_Space
@@ -480,6 +579,8 @@ bool MainWindow::areBothExplorersAtExit() const {
 }
 
 bool MainWindow::isLevelWon() const {
+    if (currentLevelNumber == 5)
+        return level5CompletedFlag;
     return hasClue(currentLevelNumber) && areBothExplorersAtExit();
 }
 
@@ -504,6 +605,7 @@ void MainWindow::startLevel(int levelNumber) {
 
 void MainWindow::restartCurrentLevel() {
     currentLevelClues.clear();
+    level5CompletedFlag = false;
 
     level->reset();
     hud->resetCurrentLevelHUD(level->getExplorerA()->getMaxHealth(), level->getExplorerB()->getMaxHealth());

@@ -75,6 +75,16 @@ void Level::loadLevel(int levelNumber)
         AltarPuzzle* altarPuzzle = new AltarPuzzle(scene, this);
         puzzles.append(altarPuzzle);
         connect(altarPuzzle, &Puzzle::solved, sigil, &Sigil::appear);
+    } else if (levelNumber == 5) {
+        currentLevel = 5;
+        explorerA = new Explorer(QColor("#3fae5a"), 5 * TileMap::TileSize, 8 * TileMap::TileSize, Config::MaxHp, TileMap::TileSize);
+        explorerB = new Explorer(QColor("#3f7fd6"), 9 * TileMap::TileSize, 8 * TileMap::TileSize, Config::MaxHp, TileMap::TileSize);
+        explorerA->setFacing(Explorer::Up);
+        explorerB->setFacing(Explorer::Up);
+        scene->addItem(explorerA);
+        scene->addItem(explorerB);
+
+        buildLevel5Puzzles();
     } else {
         // every level has its own map file: level1.txt, level4.txt ...
         currentLevel = levelNumber;
@@ -151,8 +161,6 @@ void Level::loadLevel(int levelNumber)
             buildLevel1Puzzles();
         else if (levelNumber == 4)
             buildLevel4Puzzles();
-        else if (levelNumber == 5)
-            buildLevel5Puzzles();
 
         // Northern boulder gate (48x48: 0 = intact, 1 = weakened, 2 = cleared black passage)
         gateSheet.load(":/sprites/" + tileStyle + "boulder_gate.png");
@@ -239,19 +247,16 @@ void Level::buildLevel4Puzzles()
 // two dials on each trainer's side.
 void Level::buildLevel5Puzzles()
 {
-    QList<QPoint> dials = tileMap->cellsWith('K');
-    if (dials.size() == 0)
-        return;
-
-    QString answer = "";
-    for (int i = 1; i <= 4; i++)
-        answer += Sigil::letterFor(i);
-
-    treasureLock = new LetterDialPuzzle(scene, dials, answer,
-                                        tileMap->finalPlateRectA(), tileMap->finalPlateRectB(), this);
-    puzzles.append(treasureLock);
-    connect(treasureLock, &LetterDialPuzzle::wrongWord, this, &Level::onPuzzleMistake);
-    connect(treasureLock, &Puzzle::solved, this, &Level::openTreasure);
+    level5 = new Level5(scene, explorerA, explorerB, this);
+    connect(level5, &Level5::hazardDamaged, this, [this](int dmg) {
+        if (explorerA) explorerA->takeDamage(dmg);
+        if (explorerB) explorerB->takeDamage(dmg);
+    });
+    connect(level5, &Level5::dialogueRequested, this, [this](const QString& speaker, const QString& text) {
+        emit dialogueRequested(QStringList{text}, speaker);
+    });
+    connect(level5, &Level5::levelCompleted, this, &Level::level5Completed);
+    level5->start();
 }
 
 void Level::update()
@@ -279,6 +284,17 @@ void Level::update(double elapsedSeconds)
     if (heldKeys.contains(Qt::Key_Right)) bx = bx + 1;
     if (heldKeys.contains(Qt::Key_Up)) by = by - 1;
     if (heldKeys.contains(Qt::Key_Down)) by = by + 1;
+
+    if (level5 != nullptr) {
+        const int inv = level5->areControlsInverted() ? -1 : 1;
+        updateExplorerGrid(explorerA, ax * inv, ay * inv, elapsedSeconds);
+        updateExplorerGrid(explorerB, bx * inv, by * inv, elapsedSeconds);
+
+        level5->update(int(elapsedSeconds * 1000.0));
+        explorerA->updateDamageFeedback();
+        explorerB->updateDamageFeedback();
+        return;
+    }
 
     if (tileMap != nullptr) {
         updateExplorerGrid(explorerA, ax, ay, elapsedSeconds);
@@ -323,6 +339,11 @@ void Level::reset()
     explorerA->reset();
     explorerB->reset();
     heldKeys.clear();
+
+    if (level5 != nullptr) {
+        level5->start();
+        return;
+    }
 
     for (int i = 0; i < hazards.size(); i++)
         hazards[i]->reset();
@@ -388,11 +409,13 @@ Explorer* Level::getExplorerB()
 
 int Level::mapPixelWidth() const
 {
+    if (level5 != nullptr) return 15 * TileMap::TileSize;
     return tileMap ? tileMap->pixelWidth() : World::Cols * World::TileSize;
 }
 
 int Level::mapPixelHeight() const
 {
+    if (level5 != nullptr) return 11 * TileMap::TileSize;
     return tileMap ? tileMap->pixelHeight() : World::Rows * World::TileSize;
 }
 
@@ -482,6 +505,15 @@ bool Level::hitsWall(Explorer* explorer)
 
 bool Level::canStepToCell(int col, int row) const
 {
+    if (level5 != nullptr) {
+        const QRectF cellRect(col * TileMap::TileSize + 4, row * TileMap::TileSize + 4,
+                              TileMap::TileSize - 8, TileMap::TileSize - 8);
+        for (const QRectF& r : level5->solidRects()) {
+            if (r.intersects(cellRect))
+                return false;
+        }
+        return true;
+    }
     if (tileMap == nullptr)
         return false;
     return tileMap->isWalkableCell(col, row, entranceOpen, gateCleared);
@@ -546,6 +578,8 @@ void Level::triggerFlash()
 {
     if (explorerA == nullptr)
         return;
+
+    if (level5 != nullptr) { level5->onEspeonAbility(); return; }
 
     flashFxRemaining = 0.6;
     if (flashFxItem && !flashFxSheet.isNull()) {
@@ -663,6 +697,9 @@ void Level::updateGateVisual()
 
 void Level::triggerWaterCannon()
 {
+
+    if (level5 != nullptr) { level5->onUmbreonAbility(); return; }
+
     if (explorerB == nullptr || tileMap == nullptr)
         return;
 
@@ -810,12 +847,23 @@ void Level::showSigilLetter(int clueId)
 
 void Level::requestClue()
 {
+    if (currentLevel == 5 && level5 != nullptr) {
+        level5->requestClue();
+        return;
+    }
+
     if (tileMap == nullptr)
         return;
     if (currentLevel == 4) {
         requestClueLevel4();
         return;
     }
+
+    if (currentLevel == 5 && level5 != nullptr) {
+        level5->requestClue();
+        return;
+    }
+
     if (currentLevel != 1)
         return;
 
@@ -938,6 +986,9 @@ void Level::unloadLevel()
     delete sigil;
     sigil = nullptr;
 
+    delete level5;
+    level5 = nullptr;
+
     if (scene)
         scene->clear();
 
@@ -968,6 +1019,8 @@ void Level::unloadLevel()
     area2IntroShown = false;
     corridorIntroShown = false;
     gateIntroShown = false;
+
+
 }
 
 void Level::randomizeDemoConfig()

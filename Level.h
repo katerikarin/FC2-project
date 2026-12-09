@@ -21,6 +21,8 @@
 #include "LetterDialPuzzle.h"
 #include "PatrolHazard.h"
 #include "DarkPathPuzzle.h"
+#include "Level5.h"
+
 
 // Holds everything inside one level: the two explorers, the walls, the exit and the puzzles.
 // MainWindow calls update() every game tick and reset() when the level restarts.
@@ -56,6 +58,7 @@ public:
 signals:
     void clueCollected(int clueId);
     void dialogueRequested(const QStringList& pages, const QString& speaker = QString());
+    void level5Completed();
 
 private slots:
     void openGate();
@@ -139,6 +142,8 @@ private:
     bool area2IntroShown = false;
     bool corridorIntroShown = false;
     bool gateIntroShown = false;
+
+    Level5* level5 = nullptr;
 };
 
 #endif // LEVEL_H

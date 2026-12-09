@@ -7,10 +7,10 @@
         <file alias="deco_rocks.png">assets/tiles/deco_rocks.png</file>
         <file alias="tower_tileset.png">assets/tiles/tower_tileset.png</file>
         <file alias="tower_deco_rocks.png">assets/tiles/tower_deco_rocks.png</file>
+        <file alias="wizard_tileset.png">assets/tiles/wizard_tileset.png</file>
+        <file alias="wizard_deco_rocks.png">assets/sprites/wizard_deco_rocks.png</file>
     </qresource>
     <qresource prefix="/sprites">
-        <file alias="explorer_a.png">assets/sprites/explorer_a.png</file>
-        <file alias="explorer_b.png">assets/sprites/explorer_b.png</file>
         <file alias="trainer1.png">assets/sprites/trainer1.png</file>
         <file alias="trainer2.png">assets/sprites/trainer2.png</file>
         <file alias="stepping_stones.png">assets/sprites/stepping_stones.png</file>
@@ -32,14 +32,27 @@
         <file alias="level_nodes.png">assets/sprites/level_nodes_sheet.png</file>
         <file alias="app_icon.ico">assets/sprites/app_icon.ico</file>
         <file alias="app_icon.png">assets/sprites/app_icon.png</file>
+        <file alias="astral_pillar.png">assets/sprites/astral_pillar.png</file>
+        <file alias="distortion_portal.png">assets/sprites/distortion_portal.png</file>
+        <file alias="floor_books.png">assets/sprites/floor_books.png</file>
+        <file alias="rift_barriers.png">assets/sprites/rift_barriers.png</file>
+        <file alias="rune_trap_curse.png">assets/sprites/rune_trap_curse.png</file>
+        <file alias="rune_trap_fire.png">assets/sprites/rune_trap_fire.png</file>
+        <file alias="trainer1_lvl5.png">assets/sprites/trainer1_lvl5.png</file>
+        <file alias="trainer2_lvl5.png">assets/sprites/trainer2_lvl5.png</file>
+        <file alias="wizard_bookcase.png">assets/sprites/wizard_bookcase.png</file>
+        <file alias="wizard_desk.png">assets/sprites/wizard_desk.png</file>
     </qresource>
     <qresource prefix="/fx">
         <file alias="flash_glow.png">assets/fx/flash_glow.png</file>
         <file alias="water_cannon.png">assets/fx/water_cannon.png</file>
+        <file alias="espeon_psychic_fx.png">assets/fx/espeon_psychic_fx.png</file>
+        <file alias="umbreon_darkpulse_fx.png">assets/fx/umbreon_darkpulse_fx.png</file>
     </qresource>
     <qresource prefix="/maps">
         <file alias="level1.txt">assets/maps/level1.txt</file>
         <file alias="level4.txt">assets/maps/level4.txt</file>
+        <file alias="level5_phase1.txt">assets/maps/level5_phase1.txt</file>
     </qresource>
     <qresource prefix="/fonts">
         <file alias="ruins_pixel.ttf">assets/fonts/ruins_pixel.ttf</file>
