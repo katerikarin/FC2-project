@@ -180,6 +180,12 @@ void Level::loadLevel(int levelNumber)
 
 }
 
+void Level::addHazard(Hazard* hazard)
+{
+    hazards.append(hazard);
+    scene->addItem(hazard);
+}
+
 void Level::update()
 {
     update(Config::TickMs / 1000.0);
@@ -218,8 +224,11 @@ void Level::update(double elapsedSeconds)
         explorerB->animate(explorerB->pos() - oldB, elapsedSeconds);
     }
 
-    for (int i = 0; i < hazards.size(); i++)
+    // move first, then check damage at the new position
+    for (int i = 0; i < hazards.size(); i++) {
+        hazards[i]->tick(elapsedSeconds);
         hazards[i]->update(explorerA, explorerB);
+    }
 
     keepInside(explorerA);
     keepInside(explorerB);

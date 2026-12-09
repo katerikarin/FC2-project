@@ -40,6 +40,9 @@ public:
     void keyReleased(int key);
     void clearHeldKeys();
 
+    // hands a hazard (static or moving) to the level: it is drawn, ticked and reset with the level
+    void addHazard(Hazard* hazard);
+
     Explorer* getExplorerA();
     Explorer* getExplorerB();
     bool bothAtExit();

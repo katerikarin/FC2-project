@@ -1,6 +1,7 @@
 #include "Hazard.h"
 #include <QPainter>
 #include <QPolygonF>
+#include <QtMath>
 
 const int HAZARD_COOLDOWN_MS = 750;   // same length as Ahmed's protection window
 const int FLASH_MS = 200;
@@ -12,6 +13,11 @@ Hazard::Hazard(int x, int y, int w, int h, int damage)
     setPos(x, y);
     setZValue(3);                     // above floor and puzzle tiles (2), below explorers (10)
     this->damage = damage;
+}
+
+void Hazard::tick(double)
+{
+    // stationary by default
 }
 
 int Hazard::getDamage() const
@@ -165,4 +171,122 @@ void TilePoisonHazard::paint(QPainter* painter, const QStyleOptionGraphicsItem*,
     const int w = int(rect().width());
     const int h = int(rect().height());
     painter->drawPixmap(QRect(0, 0, w, h), sheet, QRect(col * 24, 0, 24, 24));
+}
+
+
+// ---------------------------------------------------------------- moving hazards
+MovingHazard::MovingHazard(const QList<QPointF>& waypoints, int w, int h, int damage,
+                           double speedPxPerSec, PathMode mode)
+    : Hazard(waypoints.isEmpty() ? 0 : int(waypoints.first().x()),
+             waypoints.isEmpty() ? 0 : int(waypoints.first().y()), w, h, damage)
+    , waypoints(waypoints)
+    , speed(speedPxPerSec)
+    , mode(mode)
+{
+}
+
+void MovingHazard::setPauseAtWaypoints(double seconds)
+{
+    pauseSeconds = qMax(0.0, seconds);
+}
+
+QPointF MovingHazard::heading() const
+{
+    return headingVec;
+}
+
+void MovingHazard::chooseNextTarget()
+{
+    const int n = int(waypoints.size());
+    if (mode == Loop) {
+        targetIndex = (targetIndex + 1) % n;
+        return;
+    }
+    // ping-pong: turn around at either end of the list
+    if (targetIndex + direction < 0 || targetIndex + direction >= n)
+        direction = -direction;
+    targetIndex += direction;
+}
+
+void MovingHazard::tick(double elapsedSeconds)
+{
+    if (waypoints.size() < 2 || speed <= 0.0)
+        return;
+
+    double remaining = elapsedSeconds;
+    // the guard stops an endless loop if the waypoints are all on the same spot
+    for (int guard = 0; guard < 16 && remaining > 0.0; guard++) {
+        if (pauseLeft > 0.0) {
+            const double used = qMin(pauseLeft, remaining);
+            pauseLeft -= used;
+            remaining -= used;
+            continue;
+        }
+
+        const QPointF delta = waypoints[targetIndex] - pos();
+        const double dist = qSqrt(delta.x() * delta.x() + delta.y() * delta.y());
+        if (dist > 0.0)
+            headingVec = delta / dist;
+
+        const double step = speed * remaining;
+        if (step < dist) {
+            setPos(pos() + headingVec * step);
+            return;
+        }
+
+        // reached the waypoint: snap to it, spend only the time it took, then turn
+        setPos(waypoints[targetIndex]);
+        remaining -= dist / speed;
+        pauseLeft = pauseSeconds;
+        chooseNextTarget();
+    }
+}
+
+void MovingHazard::reset()
+{
+    Hazard::reset();
+    if (waypoints.isEmpty())
+        return;
+    setPos(waypoints.first());
+    targetIndex = waypoints.size() > 1 ? 1 : 0;
+    direction = 1;
+    pauseLeft = 0.0;
+    headingVec = QPointF(1, 0);
+}
+
+void MovingHazard::paint(QPainter* painter, const QStyleOptionGraphicsItem*, QWidget*)
+{
+    // plain fallback look; concrete moving hazards override this
+    painter->fillRect(rect(), flashing() ? QColor("#ff5a4a") : QColor("#b04a2f"));
+}
+
+// ---------------------------------------------------------------- patrolling creature
+PatrolCreature::PatrolCreature(const QList<QPointF>& waypoints, int damage, double speedPxPerSec,
+                               int tileSize, PathMode mode)
+    : MovingHazard(waypoints, tileSize, tileSize, damage, speedPxPerSec, mode)
+{
+}
+
+void PatrolCreature::paint(QPainter* painter, const QStyleOptionGraphicsItem*, QWidget*)
+{
+    const QRectF r = rect();
+    painter->setRenderHint(QPainter::Antialiasing);
+
+    // body
+    painter->setPen(QPen(QColor("#4a1d12"), 2));
+    painter->setBrush(flashing() ? QColor("#ff8a7a") : QColor("#c0502e"));
+    painter->drawEllipse(r.adjusted(2, 2, -2, -2));
+
+    // eyes sit on the side it is walking towards
+    const QPointF c = r.center();
+    const QPointF h = heading();
+    const QPointF side(-h.y(), h.x());                 // perpendicular to the heading
+    const QPointF look = c + h * (r.width() * 0.22);
+    painter->setPen(Qt::NoPen);
+    painter->setBrush(Qt::white);
+    for (int s = -1; s <= 1; s += 2)
+        painter->drawEllipse(look + side * (s * r.width() * 0.17), 3.2, 3.2);
+    painter->setBrush(Qt::black);
+    for (int s = -1; s <= 1; s += 2)
+        painter->drawEllipse(look + h * 1.2 + side * (s * r.width() * 0.17), 1.5, 1.5);
 }
