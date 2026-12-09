@@ -481,7 +481,10 @@ void Level::triggerFlash()
         flashFxItem->show();
     }
 
-    if (steppingPuzzle != nullptr && !steppingPuzzle->isSolved()) {
+    // level 4: if trainer 1 is on the lens, Flash shoots the light beam
+    if (mirrorPuzzle != nullptr && !mirrorPuzzle->isSolved()) {
+        mirrorPuzzle->fireBeam(explorerA);
+    } else if (steppingPuzzle != nullptr && !steppingPuzzle->isSolved()) {
         steppingPuzzle->revealNextStone();
     } else if (platePuzzle != nullptr && !platePuzzle->isSolved()) {
         platePuzzle->revealNextPlate();

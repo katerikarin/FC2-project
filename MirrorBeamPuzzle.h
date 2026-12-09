@@ -28,8 +28,16 @@ public:
     void update(Explorer* a, Explorer* b) override;
     void reset() override;
 
+    // trainer 1 used Flash, the beam only fires if he is standing on the lens
+    bool fireBeam(Explorer* a);
+
+signals:
+    void wrongCrystal();
+
 private:
     void drawMirror(int i);
+    void addBeamLine(QPointF from, QPointF to);
+    void hideBeam();
 
     QGraphicsScene* scene;
     TileMap* map;
@@ -48,6 +56,9 @@ private:
     QString answer;               // the letter of the crystal the beam has to hit
 
     QPoint lastCellB;             // a switch only turns once each time trainer 2 steps on it
+
+    QList<QGraphicsLineItem*> beamLines;
+    int beamTicks;                // how many more game ticks the beam stays on screen
 };
 
 #endif // MIRRORBEAMPUZZLE_H

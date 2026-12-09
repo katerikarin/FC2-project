@@ -12,6 +12,7 @@ MirrorBeamPuzzle::MirrorBeamPuzzle(QGraphicsScene* scene, TileMap* map, QString 
     this->crystalLetters = crystalLetters;
     this->answer = answer;
     lastCellB = QPoint(-1, -1);
+    beamTicks = 0;
 
     int t = TileMap::TileSize;
 
@@ -76,7 +77,7 @@ MirrorBeamPuzzle::MirrorBeamPuzzle(QGraphicsScene* scene, TileMap* map, QString 
         crystal->setPos(crystalCells[i].x() * t, crystalCells[i].y() * t);
         crystal->setBrush(QBrush(QColor("#6fd6ff")));
         crystal->setPen(QPen(QColor("#1d6b8a"), 2));
-        crystal->setZValue(2);
+        crystal->setZValue(12);   // above the beam so the letter can still be read
         scene->addItem(crystal);
         crystalItems.append(crystal);
 
@@ -106,6 +107,19 @@ void MirrorBeamPuzzle::drawMirror(int i)
 void MirrorBeamPuzzle::update(Explorer* a, Explorer* b)
 {
     Q_UNUSED(a);
+
+    // the beam stays for a moment then goes away
+    if (beamTicks > 0) {
+        beamTicks--;
+        if (beamTicks == 0) {
+            hideBeam();
+            if (!isSolved()) {
+                for (int i = 0; i < crystalItems.size(); i++)
+                    crystalItems[i]->setBrush(QBrush(QColor("#6fd6ff")));
+            }
+        }
+    }
+
     if (isSolved())
         return;
 
@@ -124,8 +138,101 @@ void MirrorBeamPuzzle::update(Explorer* a, Explorer* b)
     }
 }
 
+bool MirrorBeamPuzzle::fireBeam(Explorer* a)
+{
+    if (isSolved() || a->gridCell() != lensCell)
+        return false;
+
+    hideBeam();
+    int t = TileMap::TileSize;
+
+    // the beam starts in the middle of the lens and goes right
+    int col = lensCell.x();
+    int row = lensCell.y();
+    int dx = 1;
+    int dy = 0;
+    QPointF from(col * t + t / 2, row * t + t / 2);
+    int hitCrystal = -1;
+
+    // move one tile at a time until the beam hits something (60 is more than the map size)
+    for (int step = 0; step < 60; step++) {
+        col = col + dx;
+        row = row + dy;
+        QPointF here(col * t + t / 2, row * t + t / 2);
+
+        hitCrystal = crystalCells.indexOf(QPoint(col, row));
+        if (hitCrystal != -1) {
+            addBeamLine(from, here);
+            break;
+        }
+
+        int m = mirrorCells.indexOf(QPoint(col, row));
+        if (m != -1) {
+            // the beam turns in the middle of the mirror
+            addBeamLine(from, here);
+            from = here;
+            int oldDx = dx;
+            if (mirrorSlash[m]) {
+                // '/' : going right turns up, going up turns right
+                dx = -dy;
+                dy = -oldDx;
+            } else {
+                // '\' : going right turns down, going down turns right
+                dx = dy;
+                dy = oldDx;
+            }
+            continue;
+        }
+
+        // a wall stops the beam at the edge of the tile
+        if (!map->isWalkableCell(col, row)) {
+            QPointF edge(here.x() - dx * t / 2, here.y() - dy * t / 2);
+            addBeamLine(from, edge);
+            break;
+        }
+    }
+
+    beamTicks = 50;   // about 0.8 seconds at 16 ms a tick
+
+    if (hitCrystal != -1) {
+        if (crystalLetters.mid(hitCrystal, 1) == answer) {
+            crystalItems[hitCrystal]->setBrush(QBrush(QColor("#fff59d")));
+            markSolved();
+        } else {
+            // wrong crystal: it turns red, the mirrors go back to the start
+            // and the level punishes the players
+            crystalItems[hitCrystal]->setBrush(QBrush(QColor("#e74c3c")));
+            mirrorSlash = startSlash;
+            for (int i = 0; i < mirrorCells.size(); i++)
+                drawMirror(i);
+            emit wrongCrystal();
+        }
+    }
+    return true;
+}
+
+void MirrorBeamPuzzle::addBeamLine(QPointF from, QPointF to)
+{
+    QGraphicsLineItem* line = new QGraphicsLineItem(from.x(), from.y(), to.x(), to.y());
+    line->setPen(QPen(QColor(255, 240, 120, 220), 4));
+    line->setZValue(11);
+    scene->addItem(line);
+    beamLines.append(line);
+}
+
+void MirrorBeamPuzzle::hideBeam()
+{
+    for (int i = 0; i < beamLines.size(); i++) {
+        scene->removeItem(beamLines[i]);
+        delete beamLines[i];
+    }
+    beamLines.clear();
+}
+
 void MirrorBeamPuzzle::reset()
 {
+    hideBeam();
+    beamTicks = 0;
     solvedFlag = false;
     lastCellB = QPoint(-1, -1);
     mirrorSlash = startSlash;
