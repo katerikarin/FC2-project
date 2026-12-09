@@ -191,6 +191,14 @@ void Level::buildLevel1Puzzles()
 // level 4 (ruined tower): mirror hall then the letter dials
 void Level::buildLevel4Puzzles()
 {
+    // the tower uses the same tiles as the cave, a see-through blue-grey layer
+    // over the floor makes it look like old cold stone instead of a mossy cave
+    QGraphicsRectItem* towerTint = new QGraphicsRectItem(0, 0, tileMap->pixelWidth(), tileMap->pixelHeight());
+    towerTint->setBrush(QBrush(QColor(45, 55, 95, 80)));
+    towerTint->setPen(QPen(Qt::NoPen));
+    towerTint->setZValue(0.5);
+    scene->addItem(towerTint);
+
     // Area 1: the mirror hall. The crystals are O, G, L (top to bottom in the map)
     // and the beam has to hit L, the letter of Sigil 3 (the earlier clue)
     mirrorPuzzle = new MirrorBeamPuzzle(scene, tileMap, "OGL", "L", this);
