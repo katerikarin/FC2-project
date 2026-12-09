@@ -12,6 +12,7 @@ SOURCES += \
     DarkPathPuzzle.cpp \
     DialogueBox.cpp \
     Explorer.cpp \
+    SpawnHealthSettings.cpp \
     ForestSpringPuzzle.cpp \
     HUDWidget.cpp \
     Level.cpp \
@@ -43,6 +44,7 @@ HEADERS += \
     DarkPathPuzzle.h \
     DialogueBox.h \
     Explorer.h \
+    SpawnHealthSettings.h \
     ForestSpringPuzzle.h \
     HUDWidget.h \
     Level.h \

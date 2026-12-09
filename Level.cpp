@@ -6,13 +6,20 @@
 #include <QPen>
 #include <cmath>
 #include <QFile>
+#include <QCoreApplication>
+#include <QDir>
+#include <QDebug>
+#include "SpawnHealthSettings.h"
 #include <QRandomGenerator>
 
 const double WalkSpeed = 187.5; // 3 scene pixels in a nominal 16 ms tick
 
-Level::Level(QGraphicsScene* scene, QObject* parent) : QObject(parent)
+Level::Level(QGraphicsScene* scene, QObject* parent, const QString& configDirectory) : QObject(parent)
 {
     this->scene = scene;
+    this->configDirectory = configDirectory;
+    if (this->configDirectory.isEmpty())
+        this->configDirectory = QCoreApplication::applicationDirPath() + "/config";
     explorerA = nullptr;
     explorerB = nullptr;
     exitZone = nullptr;
@@ -90,10 +97,25 @@ void Level::loadLevel(int levelNumber)
         for (int i = 0; i < solids.size(); i++)
             addSolid(solids[i]);
 
-        const QPointF startA = tileMap->startPosA();
-        const QPointF startB = tileMap->startPosB();
-        explorerA = new Explorer(QColor("#3fae5a"), int(startA.x()), int(startA.y()), Config::MaxHp, TileMap::TileSize);
-        explorerB = new Explorer(QColor("#3f7fd6"), int(startB.x()), int(startB.y()), Config::MaxHp, TileMap::TileSize);
+        QPointF startA = tileMap->startPosA();
+        QPointF startB = tileMap->startPosB();
+        int healthA = Config::MaxHp;
+        int healthB = Config::MaxHp;
+        QString path = QDir(configDirectory).filePath(QString("level%1.json").arg(levelNumber));
+        if (QFile::exists(path)) {
+            SpawnHealthSettings settings;
+            QString error;
+            if (settings.load(path, *tileMap, error)) {
+                startA = settings.spawnA * TileMap::TileSize;
+                startB = settings.spawnB * TileMap::TileSize;
+                healthA = settings.maxHealthA;
+                healthB = settings.maxHealthB;
+            } else {
+                qWarning().noquote() << path << error;
+            }
+        }
+        explorerA = new Explorer(QColor("#3fae5a"), int(startA.x()), int(startA.y()), healthA, TileMap::TileSize);
+        explorerB = new Explorer(QColor("#3f7fd6"), int(startB.x()), int(startB.y()), healthB, TileMap::TileSize);
         explorerA->setSpriteSheet(QStringLiteral(":/sprites/trainer1.png"));
         explorerB->setSpriteSheet(QStringLiteral(":/sprites/trainer2.png"));
         explorerA->setFacing(Explorer::Up);
