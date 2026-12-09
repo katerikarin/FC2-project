@@ -164,6 +164,17 @@ classDiagram
 5. Touching `Sigil 1` emits `Sigil::collected(1)` → `MainWindow::onClueCollected(1)` (HUD slot 1) and `Level::weakenGate()`.
 6. Firing **Water Cannon** (`Enter`) from Trainer 2 clears the weakened gate (`Level::triggerWaterCannon()`), allowing `Level::bothAtExit()` to return `true` when both trainers enter the northern passage.
 
+### Sigil letters, Level 4 and the treasure lock (M2)
+
+Every sigil now has an Unown letter: 1 = G, 2 = O, 3 = L, 4 = D, so together they spell GOLD. The letter is shown in the HUD slot and in a message when you pick the sigil up. The later puzzles ask for these letters, so you have to remember the earlier clues.
+
+Level 4 is the ruined tower (same two Pokemon as level 1):
+
+1. Mirror hall. Trainer 1 stands on the golden lens and presses `E` (Flash). The beam goes right and bounces off the mirrors. Trainer 2 steps on the round switch under a mirror to turn it between `/` and `\`. The beam has to reach the crystal with the letter of sigil 3 (L). Hitting a wrong crystal hurts both trainers by 15, wakes the spikes and resets the mirrors. Lighting L opens the rock entrance.
+2. Dial chamber. Stepping on a dial turns it to the next letter (A D G L O U, then back to A). The dials have to read G O L (sigils 1, 2, 3 in order), then both trainers stand on the golden plates. A wrong word hurts both by 15 and resets the dials. The right word shows Sigil 4 (D), then Water Cannon clears the gate like in level 1.
+
+`LetterDialPuzzle` is shared: level 2 uses one dial (`"G"`), level 3 two dials (`"GO"`), level 4 three (`"GOL"`). Level 5 uses four dials for the treasure lock, and the answer is built from `Sigil::letterFor(1..4)`. To use it, put the dials as `K` and the confirm plates as `X` and `Y` in the level map; `Level::buildLevel5Puzzles()` makes the lock and opening it opens the vault.
+
 ## Project structure
 
 ```text
@@ -180,6 +191,8 @@ classDiagram
 ├── Puzzle.{h,cpp}                   # Abstract puzzle base class
 ├── SteppingStonePuzzle.{h,cpp}      # Area 1 ordered + decoy stepping-stone puzzle
 ├── PressurePlatePuzzle.{h,cpp}      # Area 2 Unown rune plates + dual 3s final plates
+├── MirrorBeamPuzzle.{h,cpp}         # Level 4 mirror hall: Flash beam, flippable mirrors, letter crystals
+├── LetterDialPuzzle.{h,cpp}         # Stone letter dials + two confirm plates (levels 2-5)
 ├── hazard.{h,cpp}                   # Hazard base class & animated spike/poison tiles
 ├── Sigil.{h,cpp}                    # Animated collectible clue item
 ├── world.{h,cpp}                    # Legacy Milestone 1 world (scheduled for cleanup)
