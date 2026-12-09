@@ -54,6 +54,9 @@ void Explorer::placeAt(int col, int row)
     movingStep = false;
     stepProgress = 0.0;
     setPos(col * tilePx, row * tilePx);
+    frame = 0;
+    walkAnimSeconds = 0.0;
+    update();
 }
 
 void Explorer::setFacing(Facing dir)
@@ -78,6 +81,8 @@ void Explorer::startStepTo(int targetCol, int targetRow)
     stepToPos = QPointF(targetCol * tilePx, targetRow * tilePx);
     movingStep = true;
     stepProgress = 0.0;
+    // Begin with a walking pose; a blocked step never starts this animation.
+    frame = 1;
     update();
 }
 
@@ -137,18 +142,18 @@ void Explorer::takeDamage(int amount)
 
 void Explorer::updateDamageFeedback()
 {
-    if (!timeSinceHit.isValid())
-        return;
-    qint64 elapsed = timeSinceHit.elapsed();
-    if (elapsed >= HitProtectionMs) {
-        timeSinceHit.invalidate();
-        setOpacity(1.0);
-    } else {
-        // Alternate between dim and bright while the explorer is protected.
-        if ((elapsed / 100) % 2 == 0)
-            setOpacity(0.55);
-        else
-            setOpacity(1.0);
+    bool nextFlash = false;
+    if (timeSinceHit.isValid()) {
+        qint64 elapsed = timeSinceHit.elapsed();
+        if (elapsed >= HitProtectionMs)
+            timeSinceHit.invalidate();
+        else if ((elapsed / 100) % 2 == 0)
+            nextFlash = true;
+    }
+    // Keep the sprite fully visible and flash a red outline instead of hiding it.
+    if (nextFlash != hitFlash) {
+        hitFlash = nextFlash;
+        update();
     }
 }
 
@@ -160,6 +165,7 @@ bool Explorer::isDead() const
 void Explorer::reset()
 {
     timeSinceHit.invalidate();
+    hitFlash = false;
     setOpacity(1.0);
     health = maxHealth;
     currentCell = startCell;
@@ -199,10 +205,22 @@ void Explorer::animate(const QPointF& movement, double elapsedSeconds)
     }
 }
 
+void Explorer::drawHitFeedback(QPainter* painter)
+{
+    if (!hitFlash)
+        return;
+    painter->save();
+    painter->setBrush(Qt::NoBrush);
+    painter->setPen(QPen(QColor("#ff4444"), 2));
+    painter->drawRect(2, 2, tilePx - 4, tilePx - 4);
+    painter->restore();
+}
+
 void Explorer::paint(QPainter* painter, const QStyleOptionGraphicsItem* option, QWidget* widget)
 {
     if (spriteSheet.isNull()) {
         QGraphicsRectItem::paint(painter, option, widget);
+        drawHitFeedback(painter);
         return;
     }
 
@@ -212,6 +230,7 @@ void Explorer::paint(QPainter* painter, const QStyleOptionGraphicsItem* option, 
         const int col = qBound(0, frame, 2);
         const QRect source(col * cellSize, int(facing) * cellSize, cellSize, cellSize);
         painter->drawPixmap(QRect(-4, -8, cellSize, cellSize), spriteSheet, source);
+        drawHitFeedback(painter);
         return;
     }
 
@@ -220,4 +239,5 @@ void Explorer::paint(QPainter* painter, const QStyleOptionGraphicsItem* option, 
     const int cellHeight = 28;
     const QRect source(frame * cellWidth, int(facing) * cellHeight, cellWidth, cellHeight);
     painter->drawPixmap(QRect(0, tilePx - cellHeight, cellWidth, cellHeight), spriteSheet, source);
+    drawHitFeedback(painter);
 }
