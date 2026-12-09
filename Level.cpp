@@ -218,7 +218,11 @@ void Level::buildLevel4Puzzles()
     connect(mirrorPuzzle, &MirrorBeamPuzzle::timeUp, this, &Level::onMirrorTimeUp);
     connect(mirrorPuzzle, &Puzzle::solved, this, &Level::openEntrance);
 
-    // Area 2: the dial chamber. The three dials have to spell G O L (the letters of
+    // Area 2: the dark corridor. Flash from the lantern shows the safe stones for a moment
+    darkPuzzle = new DarkPathPuzzle(scene, tileMap, this);
+    puzzles.append(darkPuzzle);
+
+    // Area 3: the dial chamber. The three dials have to spell G O L (the letters of
     // sigils 1, 2 and 3 in order), then both trainers stand on the golden plates.
     // That makes Sigil 4 appear.
     dialPuzzle = new LetterDialPuzzle(scene, tileMap->cellsWith('K'), "GOL",
@@ -352,6 +356,7 @@ void Level::reset()
     }
     area1IntroShown = false;
     area2IntroShown = false;
+    corridorIntroShown = false;
     gateIntroShown = false;
 }
 
@@ -552,6 +557,8 @@ void Level::triggerFlash()
     // level 4: if trainer 1 is on the lens, Flash shoots the light beam
     if (mirrorPuzzle != nullptr && !mirrorPuzzle->isSolved()) {
         mirrorPuzzle->fireBeam(explorerA);
+    } else if (darkPuzzle != nullptr && !darkPuzzle->isSolved()) {
+        darkPuzzle->lightPath(explorerA);
     } else if (steppingPuzzle != nullptr && !steppingPuzzle->isSolved()) {
         steppingPuzzle->revealNextStone();
     } else if (platePuzzle != nullptr && !platePuzzle->isSolved()) {
@@ -864,13 +871,23 @@ void Level::checkLevel4Dialogue()
     QPoint cellA = explorerA->gridCell();
     QPoint cellB = explorerB->gridCell();
 
-    // the dial chamber starts above row 14 (the rock entrance)
+    // the dark corridor is rows 15 to 23, between the rock entrance and the dial chamber
+    if (entranceOpen && !corridorIntroShown && (cellA.y() <= 23 || cellB.y() <= 23)) {
+        corridorIntroShown = true;
+        QStringList pages;
+        pages.append("This hall is pitch dark. Most of the floor stones are broken and drop you back down.");
+        pages.append("Trainer 1: stand on the lantern and press [E]. The safe stones glow for 2 seconds.\nRemember the path! Both trainers have to make it across.");
+        emit dialogueRequested(pages, "AREA 2 - DARK CORRIDOR");
+        return;
+    }
+
+    // the dial chamber starts above row 14
     if (entranceOpen && !area2IntroShown && (cellA.y() <= 13 || cellB.y() <= 13)) {
         area2IntroShown = true;
         QStringList pages;
         pages.append("Three stone dials guard the top of the tower, joined by a stone bar.\nStepping on a dial turns it AND the dial on its right.");
         pages.append("The carving reads: Speak the first three seals in the order they were found.\nThen both trainers stand on the golden plates together. A wrong word wakes the spikes.");
-        emit dialogueRequested(pages, "AREA 2 - DIAL CHAMBER");
+        emit dialogueRequested(pages, "AREA 3 - DIAL CHAMBER");
         return;
     }
 
@@ -890,6 +907,8 @@ void Level::requestClueLevel4()
     QString text;
     if (!entranceOpen)
         text = "A switch turns its mirror and the next one on the chain, so not every switch is needed.\nThe beam from the lens has to reach the crystal with the letter of your third sigil (top bar).";
+    else if (darkPuzzle != nullptr && !darkPuzzle->isSolved())
+        text = "Trainer 1 shines Flash from the lantern, the safe stones glow for 2 seconds.\nOne trainer walks while the other one remembers, a wrong stone sends you back down.";
     else if (dialPuzzle != nullptr && !dialPuzzle->isSolved())
         text = "Each dial also turns the one on its right. Set the first dial, then the second, then the third,\nuntil they read your first three sigil letters. Then both stand on the golden plates.";
     else if (!gateWeakened && !gateCleared)
@@ -914,6 +933,7 @@ void Level::unloadLevel()
     mirrorPuzzle = nullptr;
     dialPuzzle = nullptr;
     treasureLock = nullptr;
+    darkPuzzle = nullptr;
 
     delete sigil;
     sigil = nullptr;
@@ -946,6 +966,7 @@ void Level::unloadLevel()
     cannonFxRemaining = 0.0;
     area1IntroShown = false;
     area2IntroShown = false;
+    corridorIntroShown = false;
     gateIntroShown = false;
 }
 

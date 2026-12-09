@@ -12,6 +12,16 @@
 #f....###....u#
 #.............#
 #m...........n#
+#######..######
+#.............#
+#xxxxxxxxjxxxx#
+#xxjjjjjjjxxxx#
+#xxjxxxxxxxxxx#
+#xxjjjjjxxxxxx#
+#xxxxxxjxxxxxx#
+#xxxxxxjjjjjxx#
+#xxxxxxxxxxjxx#
+#.Q...........#
 #######RR######
 #.............#
 #u.........C.v#
