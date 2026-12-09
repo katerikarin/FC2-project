@@ -15,9 +15,11 @@ class Hazard : public QGraphicsRectItem
 {
 public:
     Hazard(int x, int y, int w, int h, int damage);
+    virtual ~Hazard() = default;
 
-    void update(Explorer* a, Explorer* b);
-    void reset();
+    // virtual so a subclass can change when and how it hurts (moving or timed hazards)
+    virtual void update(Explorer* a, Explorer* b);
+    virtual void reset();
 
     int getDamage() const;
 
@@ -25,9 +27,15 @@ protected:
     // subclasses draw their own look; flashing() is true right after a hit
     bool flashing() const;
 
+    // hooks for subclasses: isActive() false means the hazard cannot hurt right now
+    // (a tide that is calm), onHurt() runs after damage was dealt (e.g. sweep the trainer away)
+    virtual bool isActive() const;
+    virtual void onHurt(Explorer* explorer);
+
+    bool touches(Explorer* explorer) const;
+
 private:
     void tryHurt(Explorer* explorer, QElapsedTimer& cooldown);
-    bool touches(Explorer* explorer) const;
 
     int damage;
     QElapsedTimer cooldownA;     // last time this hazard hurt explorer A

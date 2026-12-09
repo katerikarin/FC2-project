@@ -8,9 +8,12 @@ CONFIG += c++17
 
 SOURCES += \
     AltarPuzzle.cpp \
+    BasinPuzzle.cpp \
     DarkPathPuzzle.cpp \
     DialogueBox.cpp \
     Explorer.cpp \
+    SpawnHealthSettings.cpp \
+    ForestSpringPuzzle.cpp \
     HUDWidget.cpp \
     Level.cpp \
     LetterDialPuzzle.cpp \
@@ -26,6 +29,9 @@ SOURCES += \
     SaveSelectWidget.cpp \
     Sigil.cpp \
     SteppingStonePuzzle.cpp \
+    TideCrossingPuzzle.cpp \   
+    TideHazard.cpp \
+    StrengthPuzzle.cpp \
     TileMap.cpp \
     TitleScreen.cpp \
     hazard.cpp \
@@ -35,9 +41,12 @@ SOURCES += \
 
 HEADERS += \
     AltarPuzzle.h \
+    BasinPuzzle.h \
     DarkPathPuzzle.h \
     DialogueBox.h \
     Explorer.h \
+    SpawnHealthSettings.h \
+    ForestSpringPuzzle.h \
     HUDWidget.h \
     Level.h \
     LetterDialPuzzle.h \
@@ -53,6 +62,9 @@ HEADERS += \
     SaveSelectWidget.h \
     Sigil.h \
     SteppingStonePuzzle.h \
+    TideCrossingPuzzle.h \
+    TideHazard.h \
+    StrengthPuzzle.h \
     TileMap.h \
     TitleScreen.h \
     hazard.h \

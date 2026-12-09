@@ -1,4 +1,4 @@
-#include "World.h"
+#include "world.h"
 #include <QPainter>
 #include <QPixmap>
 #include <QRandomGenerator>

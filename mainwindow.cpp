@@ -10,8 +10,13 @@ bool isMovementKey(int key) {
 }
 
 QString levelTitle(int n) {
-    return n == 1 ? QStringLiteral("Level 1: Mossy Cave")
-                  : QStringLiteral("Level %1").arg(n);
+    if (n == 1)
+        return QStringLiteral("Level 1: Mossy Cave");
+    if (n == 2)
+        return QStringLiteral("Level 2: Overgrown Forest");
+    if (n == 3)
+        return QStringLiteral("Level 3: Flooded Route");
+    return QStringLiteral("Level %1").arg(n);
 }
 }
 
@@ -381,16 +386,25 @@ bool MainWindow::event(QEvent* event) {
 }
 
 void MainWindow::keyPressEvent(QKeyEvent* event) {
-    // Debug quick-jump: F1..F5 loads Level 1..5 immediately
+    // Debug quick-jump: F1..F5 loads Level 1..5 immediately (with earlier sigils populated)
     if (!event->isAutoRepeat() && event->key() >= Qt::Key_F1 && event->key() <= Qt::Key_F5) {
         const int targetLevel = (event->key() - Qt::Key_F1) + 1;
-        if (dialogueBox) dialogueBox->clear();
-        if (levelCompleteWidget) levelCompleteWidget->hide();
-        if (saveSelectWidget) saveSelectWidget->hide();
-        if (levelSelectWidget) levelSelectWidget->hide();
-        startLevel(targetLevel);
-        event->accept();
-        return;
+        const bool mapExists = (targetLevel == 5)
+                                   ? QFile::exists(QStringLiteral(":/maps/level5_phase1.txt"))
+                                   : QFile::exists(QStringLiteral(":/maps/level%1.txt").arg(targetLevel));
+        if (mapExists) {
+            if (dialogueBox) dialogueBox->clear();
+            if (levelCompleteWidget) levelCompleteWidget->hide();
+            if (saveSelectWidget) saveSelectWidget->hide();
+            if (levelSelectWidget) levelSelectWidget->hide();
+            level->clearHeldKeys();
+            persistentClues.clear();
+            for (int i = 1; i < targetLevel; ++i)
+                persistentClues.insert(i);
+            startLevel(targetLevel);
+            event->accept();
+            return;
+        }
     }
 
     if (!event->isAutoRepeat() && event->key() == Qt::Key_Escape && state == GameState::Playing) {

@@ -51,6 +51,8 @@ protected:
 
 private:
     QElapsedTimer timeSinceHit;
+    bool hitFlash = false;
+    void drawHitFeedback(QPainter* painter);
     int health;
     int maxHealth;
     int tilePx;
