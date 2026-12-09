@@ -5,6 +5,8 @@
 #include <QBrush>
 #include <QPen>
 #include <cmath>
+#include <QFile>
+#include <QRandomGenerator>
 
 const double WalkSpeed = 187.5; // 3 scene pixels in a nominal 16 ms tick
 
@@ -714,5 +716,87 @@ void Level::requestClue()
                 QStringLiteral("The passage is clear! Walk both Trainers into the dark exit\nat the top of the cave to complete Level 1.")
             },
             QStringLiteral("CLUE — EXIT"));
+    }
+}
+
+
+void Level::unloadLevel()
+{
+    heldKeys.clear();
+    qDeleteAll(findChildren<Puzzle*>(QString(), Qt::FindDirectChildrenOnly));
+    puzzles.clear();
+    steppingPuzzle = nullptr;
+    platePuzzle = nullptr;
+
+    delete sigil;
+    sigil = nullptr;
+
+    if (scene)
+        scene->clear();
+
+    explorerA = nullptr;
+    explorerB = nullptr;
+    exitZone = nullptr;
+    gate = nullptr;
+    entranceItem = nullptr;
+    gateItem = nullptr;
+    flashFxItem = nullptr;
+    cannonFxItems.clear();
+    walls.clear();
+    hazards.clear();
+    tileSpikes.clear();
+
+    delete tileMap;
+    tileMap = nullptr;
+    delete world;
+    world = nullptr;
+
+    entranceOpen = false;
+    gateWeakened = false;
+    gateCleared = false;
+    flashFxRemaining = 0.0;
+    cannonFxRemaining = 0.0;
+    area1IntroShown = false;
+    area2IntroShown = false;
+    gateIntroShown = false;
+}
+
+void Level::randomizeDemoConfig()
+{
+    if (!tileMap || !explorerA || !explorerB)
+        return;
+
+    auto* rng = QRandomGenerator::global();
+    entranceOpen = (rng->bounded(2) == 1);
+    updateEntranceVisual();
+
+    const int gateState = rng->bounded(3);
+    gateWeakened = (gateState >= 1);
+    gateCleared  = (gateState == 2);
+    updateGateVisual();
+
+    QList<QPoint> walkable;
+    for (int r = 2; r < tileMap->rows() - 2; ++r) {
+        for (int c = 2; c < tileMap->cols() - 2; ++c) {
+            if (tileMap->isWalkableCell(c, r, entranceOpen, gateCleared))
+                walkable.append(QPoint(c, r));
+        }
+    }
+
+    if (!walkable.isEmpty()) {
+        const QPoint cellA = walkable[rng->bounded(walkable.size())];
+        explorerA->setGridPosition(cellA.x(), cellA.y());
+        explorerA->setFacing(static_cast<Explorer::Facing>(rng->bounded(4)));
+
+        QPoint cellB = cellA;
+        for (int attempt = 0; attempt < 20; ++attempt) {
+            const QPoint cand = walkable[rng->bounded(walkable.size())];
+            if (qAbs(cand.x() - cellA.x()) <= 3 && qAbs(cand.y() - cellA.y()) <= 3) {
+                cellB = cand;
+                break;
+            }
+        }
+        explorerB->setGridPosition(cellB.x(), cellB.y());
+        explorerB->setFacing(static_cast<Explorer::Facing>(rng->bounded(4)));
     }
 }
