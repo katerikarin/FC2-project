@@ -12,6 +12,8 @@ bool isMovementKey(int key) {
 QString levelTitle(int n) {
     if (n == 1)
         return QStringLiteral("Level 1: Mossy Cave");
+    if (n == 2)
+        return QStringLiteral("Level 2: Overgrown Forest");
     if (n == 3)
         return QStringLiteral("Level 3: Flooded Route");
     return QStringLiteral("Level %1").arg(n);

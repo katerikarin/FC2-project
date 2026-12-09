@@ -44,6 +44,7 @@
     </qresource>
     <qresource prefix="/maps">
         <file alias="level1.txt">assets/maps/level1.txt</file>
+        <file alias="level2.txt">assets/maps/level2.txt</file>
         <file alias="level4.txt">assets/maps/level4.txt</file>
         <file alias="level3.txt">assets/maps/level3.txt</file>
     </qresource>

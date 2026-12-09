@@ -11,8 +11,8 @@
 #include "Explorer.h"
 #include "Puzzle.h"
 #include "Sigil.h"
-#include "Hazard.h"
-#include "World.h"
+#include "hazard.h"
+#include "world.h"
 #include "TileMap.h"
 #include <QGraphicsPixmapItem>
 #include "SteppingStonePuzzle.h"
@@ -21,6 +21,7 @@
 #include "LetterDialPuzzle.h"
 #include "PatrolHazard.h"
 #include "DarkPathPuzzle.h"
+#include "ForestSpringPuzzle.h"
 #include "BasinPuzzle.h"
 #include "TideHazard.h"
 #include "TideCrossingPuzzle.h"
@@ -95,6 +96,7 @@ private:
     LetterDialPuzzle* dialPuzzle = nullptr;
     LetterDialPuzzle* treasureLock = nullptr;
     DarkPathPuzzle* darkPuzzle = nullptr;
+    ForestSpringPuzzle* forestPuzzle = nullptr;
     BasinPuzzle* basinPuzzle = nullptr;           // level 3: pump hall
     TideCrossingPuzzle* tidePuzzle = nullptr;     // level 3: tidal channel
     QList<TideHazard*> tides;                     // level 3: the flooding water
@@ -141,6 +143,8 @@ private:
     Sigil* sigil;
 
     void checkDialogueTriggers();
+    void checkLevel2Dialogue();
+    void requestClueLevel2();
     void checkLevel3Dialogue();
     void requestClueLevel3();
     void checkLevel4Dialogue();
@@ -149,6 +153,7 @@ private:
     // which level is loaded right now, and the puzzles of each level
     int currentLevel = 1;
     void buildLevel1Puzzles();
+    void buildLevel2Puzzles();
     void buildLevel3Puzzles();
     void buildLevel4Puzzles();
     void buildLevel5Puzzles();

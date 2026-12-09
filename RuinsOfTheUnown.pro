@@ -12,6 +12,7 @@ SOURCES += \
     DarkPathPuzzle.cpp \
     DialogueBox.cpp \
     Explorer.cpp \
+    ForestSpringPuzzle.cpp \
     HUDWidget.cpp \
     Level.cpp \
     LetterDialPuzzle.cpp \
@@ -42,6 +43,7 @@ HEADERS += \
     DarkPathPuzzle.h \
     DialogueBox.h \
     Explorer.h \
+    ForestSpringPuzzle.h \
     HUDWidget.h \
     Level.h \
     LetterDialPuzzle.h \

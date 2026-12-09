@@ -66,7 +66,7 @@ bool TileMap::isWallOrVoid(int col, int row) const
 bool TileMap::isWalkableCell(int col, int row, bool entranceOpen, bool gateCleared) const
 {
     const char ch = cellAt(col, row);
-    if (ch == '#' || ch == ':')
+    if (ch == '#' || ch == ':' || (m_tileStyle == "forest_" && ch == 'T'))
         return false;
     if (ch == 'R')
         return entranceOpen;
@@ -216,8 +216,11 @@ void TileMap::renderStaticLayer()
         return;
 
     // same layout for every style, only the pictures change (tileset.json is shared)
-    const QPixmap tileset(":/tiles/" + m_tileStyle + "tileset.png");
-    const QPixmap decoSheet(":/tiles/" + m_tileStyle + "deco_rocks.png");
+    QString artStyle = m_tileStyle;
+    if (m_tileStyle == "forest_")
+        artStyle = ""; // reuse the cave sheet as the forest floor base
+    const QPixmap tileset(":/tiles/" + artStyle + "tileset.png");
+    const QPixmap decoSheet(":/tiles/" + artStyle + "deco_rocks.png");
 
     QPixmap canvas(pixelWidth(), pixelHeight());
     canvas.fill(Qt::black);
@@ -304,6 +307,26 @@ void TileMap::renderStaticLayer()
         }
     }
 
+    // A green forest palette and solid trees distinguish Level 2 from the cave.
+    if (m_tileStyle == "forest_") {
+        painter.fillRect(canvas.rect(), QColor(25, 105, 45, 75));
+        for (int r = 0; r < m_rows; r++) {
+            for (int c = 0; c < m_cols; c++) {
+                if (cellAt(c, r) != 'T')
+                    continue;
+                int x = c * TileSize;
+                int y = r * TileSize;
+                painter.setPen(Qt::NoPen);
+                painter.setBrush(QColor("#684c32"));
+                painter.drawRect(x + 10, y + 13, 5, 10);
+                painter.setPen(QPen(QColor("#244c32"), 1));
+                painter.setBrush(QColor("#367c42"));
+                painter.drawEllipse(x + 1, y + 2, 22, 18);
+                painter.setBrush(QColor("#5ba650"));
+                painter.drawEllipse(x + 4, y + 2, 13, 11);
+            }
+        }
+    }
     painter.end();
 
     m_mapItem = new QGraphicsPixmapItem(canvas);

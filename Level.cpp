@@ -82,7 +82,10 @@ void Level::loadLevel(int levelNumber)
         QString tileStyle = "";
         if (levelNumber == 4)
             tileStyle = "tower_";
-        tileMap = new TileMap(scene, QString(":/maps/level%1.txt").arg(levelNumber), tileStyle);
+        QString mapStyle = tileStyle;
+        if (levelNumber == 2)
+            mapStyle = "forest_";
+        tileMap = new TileMap(scene, QString(":/maps/level%1.txt").arg(levelNumber), mapStyle);
         QList<QRectF> solids = tileMap->solidRects(entranceOpen, gateCleared);
         for (int i = 0; i < solids.size(); i++)
             addSolid(solids[i]);
@@ -150,6 +153,8 @@ void Level::loadLevel(int levelNumber)
         // the puzzles are different in every level
         if (levelNumber == 1)
             buildLevel1Puzzles();
+        else if (levelNumber == 2)
+            buildLevel2Puzzles();
         else if (levelNumber == 3)
             buildLevel3Puzzles();
         else if (levelNumber == 4)
@@ -210,6 +215,32 @@ void Level::buildLevel1Puzzles()
     connect(platePuzzle, &Puzzle::solved, sigil, &Sigil::appear);
 }
 
+// Level 2: cooperate at the spring, then use the earlier sigil's letter.
+void Level::buildLevel2Puzzles()
+{
+    QList<QPoint> seals = tileMap->cellsWith('F');
+    QList<QPoint> roots = tileMap->cellsWith('J');
+    if (seals.size() != 1 || roots.size() != 1)
+        return;
+
+    forestPuzzle = new ForestSpringPuzzle(scene, seals[0], roots[0], this);
+    puzzles.append(forestPuzzle);
+    connect(forestPuzzle, &Puzzle::solved, this, &Level::openEntrance);
+
+    // One shared dial uses the actual letter from Sigil 1, not a duplicate constant.
+    dialPuzzle = new LetterDialPuzzle(scene, tileMap->cellsWith('K'), Sigil::letterFor(1),
+                                      tileMap->finalPlateRectA(), tileMap->finalPlateRectB(), this);
+    puzzles.append(dialPuzzle);
+    connect(dialPuzzle, &LetterDialPuzzle::wrongWord, this, &Level::onPuzzleMistake);
+    connect(dialPuzzle, &Puzzle::solved, sigil, &Sigil::appear);
+  // One shared dial uses the actual letter from Sigil 1, not a duplicate constant.
+    dialPuzzle = new LetterDialPuzzle(scene, tileMap->cellsWith('K'), Sigil::letterFor(1),
+                                      tileMap->finalPlateRectA(), tileMap->finalPlateRectB(), this);
+    puzzles.append(dialPuzzle);
+    connect(dialPuzzle, &LetterDialPuzzle::wrongWord, this, &Level::onPuzzleMistake);
+    connect(dialPuzzle, &Puzzle::solved, sigil, &Sigil::appear);
+}
+  
 // level 3 (flooded route): the pump hall, then the tidal channel
 void Level::buildLevel3Puzzles()
 {
@@ -628,6 +659,8 @@ void Level::triggerFlash()
     }
 
     // level 4: if trainer 1 is on the lens, Flash shoots the light beam
+    if (forestPuzzle != nullptr && !forestPuzzle->isSolved()) {
+        forestPuzzle->useFlash(explorerA);
     // level 3: Flash on the pump plate starts the pump, Flash on the moon stone holds the tide back
     if (basinPuzzle != nullptr && basinPuzzle->startPump(explorerA)) {
         // the pump runs now
@@ -827,6 +860,10 @@ void Level::triggerWaterCannon()
         const int row = origin.y() + dy * step;
         const char ch = tileMap->cellAt(col, row);
 
+        if (ch == 'J' && forestPuzzle != nullptr) {
+            forestPuzzle->useWater(explorerA, explorerB, QPoint(col, row));
+        }
+
         if (ch == 'G') {
             if (gateWeakened && !gateCleared) {
                 gateCleared = true;
@@ -890,6 +927,9 @@ void Level::updateWaterCannonEffect(double elapsedSeconds)
 void Level::checkDialogueTriggers()
 {
     if (tileMap == nullptr || explorerA == nullptr || explorerB == nullptr)
+        return;
+    if (currentLevel == 2) {
+        checkLevel2Dialogue();
         return;
     if (currentLevel == 3) {
         checkLevel3Dialogue();
@@ -971,6 +1011,10 @@ void Level::requestClue()
 {
     if (tileMap == nullptr)
         return;
+    if (currentLevel == 2) {
+        requestClueLevel2();
+        return;
+      
     if (currentLevel == 3) {
         requestClueLevel3();
         return;
@@ -1015,6 +1059,45 @@ void Level::requestClue()
             },
             QStringLiteral("CLUE — EXIT"));
     }
+}
+
+void Level::checkLevel2Dialogue()
+{
+    if (!area1IntroShown) {
+        area1IntroShown = true;
+        QStringList pages;
+        pages.append("OVERGROWN FOREST: Watch for moving creatures, spikes and poison.");
+        pages.append("Trainer 1: stand on the E seal and press E. Stay there to keep it lit.");
+        pages.append("Trainer 2: face the JET root from one to three tiles away and press Enter. Watering an unlit root hurts!");
+        emit dialogueRequested(pages, "FOREST SPRING");
+        return;
+    }
+    if (entranceOpen && !area2IntroShown &&
+        (explorerA->gridCell().y() < 16 || explorerB->gridCell().y() < 16)) {
+        area2IntroShown = true;
+        QStringList pages;
+        pages.append("The root gate is open. The forest dial remembers the letter on your FIRST sigil.");
+        pages.append("Step on the dial, leave it, and step again to change its letter. Then stand on the two golden plates together.");
+        emit dialogueRequested(pages, "FOREST DIAL");
+    }
+}
+
+void Level::requestClueLevel2()
+{
+    QString text;
+    if (!entranceOpen)
+        text = "Keep Trainer 1 on the E seal after Flash. Trainer 2 faces the JET root and fires Water Cannon within three tiles.";
+    else if (dialPuzzle != nullptr && !dialPuzzle->isSolved())
+        text = "Set the dial to the letter of Sigil 1, shown in your HUD. Stand on both gold plates together to confirm.";
+    else if (!gateWeakened && !gateCleared)
+        text = "Pick up Sigil 2 between the plates. Its letter is needed in later levels.";
+    else if (!gateCleared)
+        text = "Face Trainer 2 north at the cracked gate and use Water Cannon. Both trainers must then enter the exit.";
+    else
+        text = "Both trainers must enter the open northern passage to finish the forest.";
+    QStringList pages;
+    pages.append(text);
+    emit dialogueRequested(pages, "CLUE - LEVEL 2");
 }
 
 // level 3 messages: one at the start, one when they get to the channel, one at the gate
@@ -1074,53 +1157,6 @@ void Level::requestClueLevel3()
     emit dialogueRequested(pages, "CLUE - LEVEL 3");
 }
 
-// level 4 messages: one at the start, one when they reach the dial chamber, one at the gate
-void Level::checkLevel4Dialogue()
-{
-    if (!area1IntroShown) {
-        area1IntroShown = true;
-        QStringList pages;
-        pages.append("The Ruined Tower. Old mirrors stand in the hall and three crystals glow with Unown letters.");
-        pages.append("A carving on the floor says: Light the crystal of the third seal.\nThe seals you carry are the letters in the top bar.");
-        pages.append("Trainer 1: stand on the golden lens and press [E] to shine Flash.\nTrainer 2: step on the round switch under a mirror to turn it.");
-        pages.append("The mirrors are chained together. A switch turns its own mirror AND the next one on the chain.\nAfter the first turn you have 20 seconds before they slide back.");
-        emit dialogueRequested(pages, "AREA 1 - MIRROR HALL");
-        return;
-    }
-
-    QPoint cellA = explorerA->gridCell();
-    QPoint cellB = explorerB->gridCell();
-
-    // the dark corridor is rows 24 to 32, between the rock entrance and the dial chamber
-    if (entranceOpen && !corridorIntroShown && (cellA.y() <= 32 || cellB.y() <= 32)) {
-        corridorIntroShown = true;
-        QStringList pages;
-        pages.append("This hall is pitch dark. Most of the floor stones are broken and drop you back down.");
-        pages.append("Trainer 1: stand on the lantern and press [E]. The safe stones glow for 2 seconds.\nRemember the path! Both trainers have to make it across.");
-        emit dialogueRequested(pages, "AREA 2 - DARK CORRIDOR");
-        return;
-    }
-
-    // the dial chamber starts above row 23
-    if (entranceOpen && !area2IntroShown && (cellA.y() <= 22 || cellB.y() <= 22)) {
-        area2IntroShown = true;
-        QStringList pages;
-        pages.append("Three stone dials guard the top of the tower, joined by a stone bar.\nStepping on a dial turns it AND the dial on its right.");
-        pages.append("The carving reads: Speak the first three seals in the order they were found.\nThen both trainers stand on the golden plates together. A wrong word wakes the spikes.");
-        emit dialogueRequested(pages, "AREA 3 - DIAL CHAMBER");
-        return;
-    }
-
-    // the boulder room is above row 11
-    if (!boulderIntroShown && (cellA.y() <= 10 || cellB.y() <= 10)) {
-        boulderIntroShown = true;
-        QStringList pages;
-        pages.append("Heavy boulders and deep holes. The Master Ball shines at the far end.");
-        pages.append("Only a strong Pokemon can push these. If a boulder gets stuck,\nTrainer 2 can step on the red rune to put them all back.");
-        emit dialogueRequested(pages, "AREA 4 - BOULDER ROOM");
-    }
-}
-
 // what the H key says in level 4, depending on how far the players are
 void Level::requestClueLevel4()
 {
@@ -1156,6 +1192,7 @@ void Level::unloadLevel()
     dialPuzzle = nullptr;
     treasureLock = nullptr;
     darkPuzzle = nullptr;
+    forestPuzzle = nullptr;
     basinPuzzle = nullptr;
     tidePuzzle = nullptr;
     strengthPuzzle = nullptr;
