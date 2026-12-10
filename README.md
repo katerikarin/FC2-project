@@ -6,9 +6,6 @@
 
 **Explore ancient ruins. Solve cooperative puzzles. Collect the four Unown clues. Uncover the mystery.**
 
-<img src="assets/sprites/trainer1.png" alt="Trainer 1 sprite sheet" height="96">
-<img src="assets/sprites/trainer2.png" alt="Trainer 2 sprite sheet" height="96">
-
 [Gameplay](#gameplay) · [Features](#features) · [Controls](#controls) · [Build](#building-and-running) · [Architecture](#architecture) · [Team](#team-and-contributions)
 
 </div>
@@ -383,3 +380,10 @@ These are source-level observations from the submitted archive, not claims that 
 Developed as a team project for **CSCE 1102 – Fundamentals of Computing II**, The American University in Cairo, Fall 2026.
 
 The project uses Qt 6 and C++17. Sprite, tileset, font, and effect credits are documented in `assets/sprites/CREDITS.md`; retain that file with the submitted project and follow its attribution terms.
+
+## Team members:
+
+Adham Khater - 900252954
+Ahmed Taia - 900242349
+Malek Ahmed - 900251072
+Ali Ahmed - 900241466
