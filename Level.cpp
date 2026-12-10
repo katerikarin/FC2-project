@@ -378,6 +378,10 @@ void Level::buildLevel5Puzzles()
 
 void Level::update()
 {
+    if (level5 != nullptr && level5->isMovementLocked()) {
+        level5->update(Config::TickMs);
+        return;
+    }
     update(Config::TickMs / 1000.0);
 }
 
@@ -533,16 +537,15 @@ Explorer* Level::getExplorerB()
 
 int Level::mapPixelWidth() const
 {
-    if (level5 != nullptr) return 15 * TileMap::TileSize;
+    if (level5 != nullptr) return level5->mapPixelWidth();
     return tileMap ? tileMap->pixelWidth() : World::Cols * World::TileSize;
 }
 
 int Level::mapPixelHeight() const
 {
-    if (level5 != nullptr) return 11 * TileMap::TileSize;
+    if (level5 != nullptr) return level5->mapPixelHeight();
     return tileMap ? tileMap->pixelHeight() : World::Rows * World::TileSize;
 }
-
 QGraphicsRectItem* Level::addWall(int x, int y, int w, int h)
 {
     QGraphicsRectItem* wall = new QGraphicsRectItem(0, 0, w, h);
@@ -1390,4 +1393,43 @@ void Level::randomizeDemoConfig(){
         explorerB->setGridPosition(cellB.x(), cellB.y());
         explorerB->setFacing(static_cast<Explorer::Facing>(rng->bounded(4)));
     }
+}
+
+
+
+void Level::debugJumpLevel5Phase(int phaseNumber)
+{
+    if (level5 != nullptr)
+        level5->debugJumpToPhase(phaseNumber);
+}
+
+void Level::onMousePress(const QPointF& scenePos)
+{
+    if (level5 != nullptr)
+        level5->onMousePress(scenePos);
+}
+
+void Level::onMouseMove(const QPointF& scenePos)
+{
+    if (level5 != nullptr)
+        level5->onMouseMove(scenePos);
+}
+
+void Level::onMouseRelease(const QPointF& scenePos)
+{
+    if (level5 != nullptr)
+        level5->onMouseRelease(scenePos);
+}
+
+
+bool Level::hasCameraOverride() const
+{
+    return level5 != nullptr && level5->hasCameraOverride();
+}
+
+QPointF Level::cameraOverrideTarget() const
+{
+    if (level5 != nullptr)
+        return level5->cameraOverrideTarget();
+    return QPointF();
 }

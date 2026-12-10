@@ -59,6 +59,14 @@ public:
     void unloadLevel();
     void randomizeDemoConfig();
 
+    void debugJumpLevel5Phase(int phaseNumber);
+    bool hasCameraOverride() const;
+    QPointF cameraOverrideTarget() const;
+    void onMousePress(const QPointF& scenePos);
+    void onMouseMove(const QPointF& scenePos);
+    void onMouseRelease(const QPointF& scenePos);
+
+
 signals:
     void clueCollected(int clueId);
     void dialogueRequested(const QStringList& pages, const QString& speaker = QString());

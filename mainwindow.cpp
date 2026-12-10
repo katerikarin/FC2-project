@@ -35,6 +35,8 @@ MainWindow::MainWindow(QWidget *parent)
     setWindowTitle("Ruins of the Unown - Level 1");
 
     setupScene();
+    if (view && view->viewport())
+        view->viewport()->installEventFilter(this);
     setupHud();
     setupOverlayBanner();
     setupDialogueBox();
@@ -121,7 +123,6 @@ void MainWindow::setupScene() {
     view->setRenderHint(QPainter::Antialiasing, false);
     view->setRenderHint(QPainter::SmoothPixmapTransform, false);
     view->setFocusPolicy(Qt::NoFocus);
-    view->setAttribute(Qt::WA_TransparentForMouseEvents);
 
     QVBoxLayout* layout = new QVBoxLayout(ui->centralwidget);
     layout->setContentsMargins(0, Config::HudHeight, 0, 0);
@@ -181,6 +182,26 @@ void MainWindow::setupTimers() {
 // ========================================================================
 
 bool MainWindow::eventFilter(QObject* object, QEvent* event) {
+    if (view && object == view->viewport() && state == GameState::Playing && level) {
+        if (event->type() == QEvent::MouseButtonPress) {
+            auto* me = static_cast<QMouseEvent*>(event);
+            if (me->button() == Qt::LeftButton) {
+                level->onMousePress(view->mapToScene(me->pos()));
+                return true;
+            }
+        } else if (event->type() == QEvent::MouseMove) {
+            auto* me = static_cast<QMouseEvent*>(event);
+            level->onMouseMove(view->mapToScene(me->pos()));
+            return true;
+        } else if (event->type() == QEvent::MouseButtonRelease) {
+            auto* me = static_cast<QMouseEvent*>(event);
+            if (me->button() == Qt::LeftButton) {
+                level->onMouseRelease(view->mapToScene(me->pos()));
+                return true;
+            }
+        }
+    }
+
     if (event->type() == QEvent::Resize && view && object == view->viewport()) {
         updateViewportScale();
         updateCamera();
@@ -210,14 +231,17 @@ void MainWindow::updateCamera() {
     Explorer* b = level->getExplorerB();
     if (!a || !b) return;
 
-    const QPointF mid = (a->bodyRect().center() + b->bodyRect().center()) / 2.0;
+    QPointF target = (a->bodyRect().center() + b->bodyRect().center()) / 2.0;
+    if (level->hasCameraOverride()) {
+        target = level->cameraOverrideTarget();
+    }
 
-    const auto clampAxis = [](double target, double mapSize, double viewSize) {
+    const auto clampAxis = [](double val, double mapSize, double viewSize) {
         if (mapSize <= viewSize) return mapSize / 2.0;
-        return qBound(viewSize / 2.0, target, mapSize - viewSize / 2.0);
+        return qBound(viewSize / 2.0, val, mapSize - viewSize / 2.0);
     };
-    view->centerOn(clampAxis(mid.x(), scene->width(), Config::LogicalViewW),
-                   clampAxis(mid.y(), scene->height(), Config::LogicalViewH));
+    view->centerOn(clampAxis(target.x(), scene->width(), Config::LogicalViewW),
+                   clampAxis(target.y(), scene->height(), Config::LogicalViewH));
 }
 
 void MainWindow::resizeEvent(QResizeEvent* event) {
@@ -500,6 +524,29 @@ void MainWindow::keyPressEvent(QKeyEvent* event) {
             }
             event->accept();
             return;
+        }
+
+        if (currentLevelNumber == 5 && level && !event->isAutoRepeat()) {
+            if (event->key() == Qt::Key_F6 || event->key() == Qt::Key_1) {
+                level->debugJumpLevel5Phase(1);
+                event->accept();
+                return;
+            }
+            if (event->key() == Qt::Key_F7 || event->key() == Qt::Key_2) {
+                level->debugJumpLevel5Phase(2);
+                event->accept();
+                return;
+            }
+            if (event->key() == Qt::Key_F8 || event->key() == Qt::Key_3) {
+                level->debugJumpLevel5Phase(3);
+                event->accept();
+                return;
+            }
+            if (event->key() == Qt::Key_F9 || event->key() == Qt::Key_4) {
+                level->debugJumpLevel5Phase(4);
+                event->accept();
+                return;
+            }
         }
 
         if (isMovementKey(event->key())) {

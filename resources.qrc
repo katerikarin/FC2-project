@@ -9,6 +9,8 @@
         <file alias="tower_deco_rocks.png">assets/tiles/tower_deco_rocks.png</file>
         <file alias="wizard_tileset.png">assets/tiles/wizard_tileset.png</file>
         <file alias="wizard_deco_rocks.png">assets/sprites/wizard_deco_rocks.png</file>
+        <file alias="distortion_tiles.png">assets/tiles/distortion_tiles.png</file>
+        <file alias="void_collapse_tiles.png">assets/tiles/void_collapse_tiles.png</file>
     </qresource>
     <qresource prefix="/sprites">
         <file alias="trainer1.png">assets/sprites/trainer1.png</file>
@@ -47,12 +49,18 @@
         <file alias="trainer2_lvl5.png">assets/sprites/trainer2_lvl5.png</file>
         <file alias="wizard_bookcase.png">assets/sprites/wizard_bookcase.png</file>
         <file alias="wizard_desk.png">assets/sprites/wizard_desk.png</file>
+        <file alias="Giratina.png">assets/sprites/Giratina.png</file>
+        <file alias="astral_bridge.png">assets/sprites/astral_bridge.png</file>
+        <file alias="void_tendril.png">assets/sprites/void_tendril.png</file>
+        <file alias="dimensional_beacon.png">assets/sprites/dimensional_beacon.png</file>
+        <file alias="rift_portal.png">assets/sprites/rift_portal.png</file>
     </qresource>
     <qresource prefix="/fx">
         <file alias="flash_glow.png">assets/fx/flash_glow.png</file>
         <file alias="water_cannon.png">assets/fx/water_cannon.png</file>
         <file alias="espeon_psychic_fx.png">assets/fx/espeon_psychic_fx.png</file>
         <file alias="umbreon_darkpulse_fx.png">assets/fx/umbreon_darkpulse_fx.png</file>
+        <file alias="distortion_wave_fx.png">assets/fx/distortion_wave_fx.png</file>
     </qresource>
     <qresource prefix="/maps">
         <file alias="level1.txt">assets/maps/level1.txt</file>
@@ -60,6 +68,8 @@
         <file alias="level4.txt">assets/maps/level4.txt</file>
         <file alias="level3.txt">assets/maps/level3.txt</file>
         <file alias="level5_phase1.txt">assets/maps/level5_phase1.txt</file>
+        <file alias="level5_phase2.txt">assets/maps/level5_phase2.txt</file>
+        <file alias="level5_phase4.txt">assets/maps/level5_phase4.txt</file>
     </qresource>
     <qresource prefix="/fonts">
         <file alias="ruins_pixel.ttf">assets/fonts/ruins_pixel.ttf</file>
