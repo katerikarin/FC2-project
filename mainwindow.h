@@ -20,6 +20,7 @@
 #include "SaveSelectWidget.h"
 #include "LevelSelectWidget.h"
 #include "LevelCompleteWidget.h"
+#include "CreditsWidget.h"
 
 QT_BEGIN_NAMESPACE
 namespace Ui { class MainWindow; }
@@ -34,6 +35,7 @@ enum class GameState {
     LevelSelect,    // Next step: LevelSelectWidget (1st click preview, 2nd/double-click confirm)
     Playing,
     LevelComplete,
+    Credits,        // <-- Grasslands Credits Finale
     NextLevelStub,  // keep while only Level 1 exists; replace with Victory once Level 5 is added
     Victory         // Final click-to-exit screen
 };
@@ -108,6 +110,7 @@ private:
     void enterPlaying();
     void enterLevelComplete();
     void enterNextLevelStub();
+    void enterCredits();
 
     // ===================== 3. LEVEL LIFECYCLE ===========================
     // Malek (Level.cpp) plugs in here.
@@ -166,6 +169,8 @@ private:
     QWidget* pauseMenuWidget = nullptr;
     bool isPaused = false;
     bool level5CompletedFlag = false;
+
+    CreditsWidget* creditsWidget = nullptr;
 };
 
 #endif // MAINWINDOW_H

@@ -9,6 +9,7 @@ CONFIG += c++17
 SOURCES += \
     AltarPuzzle.cpp \
     BasinPuzzle.cpp \
+    CreditsWidget.cpp \
     DarkPathPuzzle.cpp \
     DialogueBox.cpp \
     Explorer.cpp \
@@ -42,6 +43,7 @@ SOURCES += \
 HEADERS += \
     AltarPuzzle.h \
     BasinPuzzle.h \
+    CreditsWidget.h \
     DarkPathPuzzle.h \
     DialogueBox.h \
     Explorer.h \

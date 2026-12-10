@@ -11,6 +11,8 @@
         <file alias="wizard_deco_rocks.png">assets/sprites/wizard_deco_rocks.png</file>
         <file alias="distortion_tiles.png">assets/tiles/distortion_tiles.png</file>
         <file alias="void_collapse_tiles.png">assets/tiles/void_collapse_tiles.png</file>
+        <file alias="epilogue_tileset.png">assets/tiles/epilogue_tileset.png</file>
+        <file alias="epilogue_tileset.json">assets/tiles/epilogue_tileset.json</file>
     </qresource>
     <qresource prefix="/sprites">
         <file alias="trainer1.png">assets/sprites/trainer1.png</file>
@@ -54,6 +56,21 @@
         <file alias="void_tendril.png">assets/sprites/void_tendril.png</file>
         <file alias="dimensional_beacon.png">assets/sprites/dimensional_beacon.png</file>
         <file alias="rift_portal.png">assets/sprites/rift_portal.png</file>
+        <file alias="epi_tree_big.png">assets/sprites/tree_big.png</file>
+        <file alias="epi_tree_pine.png">assets/sprites/tree_pine.png</file>
+        <file alias="epi_tree_small.png">assets/sprites/tree_small.png</file>
+        <file alias="epi_bush.png">assets/sprites/bush.png</file>
+        <file alias="epi_rock.png">assets/sprites/rock.png</file>
+        <file alias="epi_sea_rock.png">assets/sprites/sea_rock.png</file>
+        <file alias="epi_heart_emote.png">assets/sprites/heart_emote.png</file>
+        <file alias="epi_wingull.png">assets/sprites/wingull.png</file>
+        <file alias="epi_butterfly.png">assets/sprites/butterfly.png</file>
+        <file alias="epi_cloud_a.png">assets/sprites/cloud_a.png</file>
+        <file alias="epi_cloud_b.png">assets/sprites/cloud_b.png</file>
+        <file alias="trainer1_petting.png">assets/sprites/trainer1_petting.png</file>
+        <file alias="trainer2_playing.png">assets/sprites/trainer2_playing.png</file>
+        <file alias="mini_pikachu.png">assets/sprites/mini_pikachu.png</file>
+        <file alias="mini_giratina_sheet.png">assets/sprites/mini_giratina_sheet.png</file>
     </qresource>
     <qresource prefix="/fx">
         <file alias="flash_glow.png">assets/fx/flash_glow.png</file>
@@ -70,6 +87,7 @@
         <file alias="level5_phase1.txt">assets/maps/level5_phase1.txt</file>
         <file alias="level5_phase2.txt">assets/maps/level5_phase2.txt</file>
         <file alias="level5_phase4.txt">assets/maps/level5_phase4.txt</file>
+        <file alias="epilogue.txt">assets/maps/epilogue.txt</file>
     </qresource>
     <qresource prefix="/fonts">
         <file alias="ruins_pixel.ttf">assets/fonts/ruins_pixel.ttf</file>

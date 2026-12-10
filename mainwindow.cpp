@@ -96,6 +96,11 @@ MainWindow::MainWindow(QWidget *parent)
         setState(GameState::Title);
     });
 
+    creditsWidget = new CreditsWidget(this);
+    connect(creditsWidget, &CreditsWidget::finished, this, [this]() {
+        setState(GameState::Title);
+    });
+
     setupTimers();
     updateOverlayLayout();
 
@@ -137,6 +142,19 @@ void MainWindow::setupScene() {
     connect(level, &Level::level5Completed, this, [this]() {
         onClueCollected(5);
         level5CompletedFlag = true;
+    });
+
+    connect(level, &Level::level5Completed, this, [this]() {
+        onClueCollected(5);
+        level5CompletedFlag = true;
+        SaveManager::recordLevelClear(
+            activeSaveSlot,
+            5,
+            static_cast<int>(levelElapsedSec),
+            persistentClues.size() + currentLevelClues.size()
+            );
+        activeSaveData = SaveManager::loadSlot(activeSaveSlot);
+        setState(GameState::Credits);
     });
 }
 
@@ -257,6 +275,8 @@ void MainWindow::updateOverlayLayout() {
         ui->centralwidget->layout()->setContentsMargins(0, scaledHudH, 0, 0);
     }
 
+    if (creditsWidget)       creditsWidget->setGeometry(rect());
+
     hud->setGeometry(0, 0, width(), scaledHudH);
     hud->raise();
 
@@ -302,10 +322,12 @@ void MainWindow::setState(GameState newState) {
     case GameState::LevelComplete:  enterLevelComplete();   break;
     case GameState::NextLevelStub:
     case GameState::Victory:        enterNextLevelStub();   break;
+    case GameState::Credits:        enterCredits();         break;
     }
 }
 
 void MainWindow::enterTitle() {
+    if (creditsWidget) creditsWidget->stopCredits();
     transitionTimer->stop();
     overlayBanner->hide();
     hud->hide();
@@ -344,6 +366,7 @@ void MainWindow::enterLevelSelect() {
 }
 
 void MainWindow::enterPlaying() {
+    if (creditsWidget) creditsWidget->stopCredits();
     titleScreen->stopShowcase();
     saveSelectWidget->hide();
     levelSelectWidget->hide();
@@ -429,6 +452,18 @@ void MainWindow::keyPressEvent(QKeyEvent* event) {
             event->accept();
             return;
         }
+    }
+
+    if (!event->isAutoRepeat() && event->key() == Qt::Key_F10) {
+        if (dialogueBox) dialogueBox->clear();
+        if (pauseMenuWidget) {
+            isPaused = false;
+            pauseMenuWidget->hide();
+        }
+        level->clearHeldKeys();
+        setState(GameState::Credits);
+        event->accept();
+        return;
     }
 
     if (!event->isAutoRepeat() && event->key() == Qt::Key_Escape && state == GameState::Playing) {
@@ -604,6 +639,11 @@ void MainWindow::onGameTick() {
         return;
     }
 
+    if (state == GameState::Credits) {
+        if (creditsWidget) creditsWidget->update(dt);
+        return;
+    }
+
     if (state != GameState::Playing) return;
 
     levelElapsedSec += dt;
@@ -705,4 +745,29 @@ void MainWindow::onDialogueRequested(const QStringList& pages, const QString& sp
         return;
     level->clearHeldKeys();
     dialogueBox->showMessages(pages, speaker);
+}
+
+void MainWindow::enterCredits() {
+    titleScreen->stopShowcase();
+    transitionTimer->stop();
+    overlayBanner->hide();
+    hud->hide();
+    saveSelectWidget->hide();
+    levelSelectWidget->hide();
+    levelCompleteWidget->hide();
+    if (dialogueBox) dialogueBox->clear();
+
+    persistentClues.unite(currentLevelClues);
+    currentLevelClues.clear();
+
+    int clearedCount = 0;
+    for (bool c : activeSaveData.levelCleared) {
+        if (c) ++clearedCount;
+    }
+    if (clearedCount == 0 && level5CompletedFlag)
+        clearedCount = 5;
+
+    creditsWidget->startCredits(clearedCount, qMax(persistentClues.size(), clearedCount));
+    frameClock.restart();
+    gameLoopTimer->start(Config::TickMs);
 }
