@@ -160,6 +160,12 @@ private:
 
     LevelCompleteWidget* levelCompleteWidget = nullptr;
     SaveSlotData activeSaveData;
+
+    // pause
+
+    QWidget* pauseMenuWidget = nullptr;
+    bool isPaused = false;
+    bool level5CompletedFlag = false;
 };
 
 #endif // MAINWINDOW_H

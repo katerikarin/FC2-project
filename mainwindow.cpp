@@ -35,6 +35,8 @@ MainWindow::MainWindow(QWidget *parent)
     setWindowTitle("Ruins of the Unown - Level 1");
 
     setupScene();
+    if (view && view->viewport())
+        view->viewport()->installEventFilter(this);
     setupHud();
     setupOverlayBanner();
     setupDialogueBox();
@@ -121,7 +123,6 @@ void MainWindow::setupScene() {
     view->setRenderHint(QPainter::Antialiasing, false);
     view->setRenderHint(QPainter::SmoothPixmapTransform, false);
     view->setFocusPolicy(Qt::NoFocus);
-    view->setAttribute(Qt::WA_TransparentForMouseEvents);
 
     QVBoxLayout* layout = new QVBoxLayout(ui->centralwidget);
     layout->setContentsMargins(0, Config::HudHeight, 0, 0);
@@ -133,6 +134,10 @@ void MainWindow::setupScene() {
     level = new Level(scene, this);
     connect(level, &Level::clueCollected, this, &MainWindow::onClueCollected);
     connect(level, &Level::dialogueRequested, this, &MainWindow::onDialogueRequested);
+    connect(level, &Level::level5Completed, this, [this]() {
+        onClueCollected(5);
+        level5CompletedFlag = true;
+    });
 }
 
 void MainWindow::setupHud() {
@@ -177,6 +182,26 @@ void MainWindow::setupTimers() {
 // ========================================================================
 
 bool MainWindow::eventFilter(QObject* object, QEvent* event) {
+    if (view && object == view->viewport() && state == GameState::Playing && level) {
+        if (event->type() == QEvent::MouseButtonPress) {
+            auto* me = static_cast<QMouseEvent*>(event);
+            if (me->button() == Qt::LeftButton) {
+                level->onMousePress(view->mapToScene(me->pos()));
+                return true;
+            }
+        } else if (event->type() == QEvent::MouseMove) {
+            auto* me = static_cast<QMouseEvent*>(event);
+            level->onMouseMove(view->mapToScene(me->pos()));
+            return true;
+        } else if (event->type() == QEvent::MouseButtonRelease) {
+            auto* me = static_cast<QMouseEvent*>(event);
+            if (me->button() == Qt::LeftButton) {
+                level->onMouseRelease(view->mapToScene(me->pos()));
+                return true;
+            }
+        }
+    }
+
     if (event->type() == QEvent::Resize && view && object == view->viewport()) {
         updateViewportScale();
         updateCamera();
@@ -206,14 +231,17 @@ void MainWindow::updateCamera() {
     Explorer* b = level->getExplorerB();
     if (!a || !b) return;
 
-    const QPointF mid = (a->bodyRect().center() + b->bodyRect().center()) / 2.0;
+    QPointF target = (a->bodyRect().center() + b->bodyRect().center()) / 2.0;
+    if (level->hasCameraOverride()) {
+        target = level->cameraOverrideTarget();
+    }
 
-    const auto clampAxis = [](double target, double mapSize, double viewSize) {
+    const auto clampAxis = [](double val, double mapSize, double viewSize) {
         if (mapSize <= viewSize) return mapSize / 2.0;
-        return qBound(viewSize / 2.0, target, mapSize - viewSize / 2.0);
+        return qBound(viewSize / 2.0, val, mapSize - viewSize / 2.0);
     };
-    view->centerOn(clampAxis(mid.x(), scene->width(), Config::LogicalViewW),
-                   clampAxis(mid.y(), scene->height(), Config::LogicalViewH));
+    view->centerOn(clampAxis(target.x(), scene->width(), Config::LogicalViewW),
+                   clampAxis(target.y(), scene->height(), Config::LogicalViewH));
 }
 
 void MainWindow::resizeEvent(QResizeEvent* event) {
@@ -341,9 +369,10 @@ void MainWindow::enterLevelComplete() {
     persistentClues.unite(currentLevelClues);
     currentLevelClues.clear();
 
-    const bool nextAvailable = QFile::exists(
-        QStringLiteral(":/maps/level%1.txt").arg(currentLevelNumber + 1)
-    );
+    const int nextLvl = currentLevelNumber + 1;
+    const bool nextAvailable = (nextLvl == 5)
+                                   ? QFile::exists(QStringLiteral(":/maps/level5_phase1.txt"))
+                                   : QFile::exists(QStringLiteral(":/maps/level%1.txt").arg(nextLvl));
 
     levelCompleteWidget->showResults(
         currentLevelNumber,
@@ -381,19 +410,104 @@ bool MainWindow::event(QEvent* event) {
 }
 
 void MainWindow::keyPressEvent(QKeyEvent* event) {
-    
-    if (state == GameState::Playing && !event->isAutoRepeat()
-        && event->key() >= Qt::Key_F1 && event->key() <= Qt::Key_F5) {
-        int target = event->key() - Qt::Key_F1 + 1;
-        if (QFile::exists(QStringLiteral(":/maps/level%1.txt").arg(target))) {
-            if (dialogueBox)
-                dialogueBox->clear();
+    // Debug quick-jump: F1..F5 loads Level 1..5 immediately (with earlier sigils populated)
+    if (!event->isAutoRepeat() && event->key() >= Qt::Key_F1 && event->key() <= Qt::Key_F5) {
+        const int targetLevel = (event->key() - Qt::Key_F1) + 1;
+        const bool mapExists = (targetLevel == 5)
+                                   ? QFile::exists(QStringLiteral(":/maps/level5_phase1.txt"))
+                                   : QFile::exists(QStringLiteral(":/maps/level%1.txt").arg(targetLevel));
+        if (mapExists) {
+            if (dialogueBox) dialogueBox->clear();
+            if (levelCompleteWidget) levelCompleteWidget->hide();
+            if (saveSelectWidget) saveSelectWidget->hide();
+            if (levelSelectWidget) levelSelectWidget->hide();
             level->clearHeldKeys();
-            // give the clues of the earlier levels so later puzzles can be tested
             persistentClues.clear();
-            for (int i = 1; i < target; i++)
+            for (int i = 1; i < targetLevel; ++i)
                 persistentClues.insert(i);
-            startLevel(target);
+            startLevel(targetLevel);
+            event->accept();
+            return;
+        }
+    }
+
+    if (!event->isAutoRepeat() && event->key() == Qt::Key_Escape && state == GameState::Playing) {
+        if (isPaused) {
+            // Resume
+            isPaused = false;
+            if (pauseMenuWidget) pauseMenuWidget->hide();
+            frameClock.restart();
+            gameLoopTimer->start(Config::TickMs);
+            this->setFocus(Qt::OtherFocusReason);
+        } else {
+            // Open pause popup
+            isPaused = true;
+            level->clearHeldKeys();
+            gameLoopTimer->stop();
+            if (!pauseMenuWidget) {
+                pauseMenuWidget = new QWidget(this);
+                pauseMenuWidget->setStyleSheet(
+                    "background-color: rgba(10, 14, 18, 215);"
+                    );
+                auto* box = new QWidget(pauseMenuWidget);
+                box->setFixedSize(320, 230);
+                box->setStyleSheet(
+                    "background-color: #16201c; border: 3px solid #7fa88c; border-radius: 10px;"
+                    );
+                auto* vlay = new QVBoxLayout(box);
+                vlay->setContentsMargins(24, 20, 24, 20);
+                vlay->setSpacing(12);
+
+                auto* title = new QLabel("PAUSED", box);
+                title->setAlignment(Qt::AlignCenter);
+                title->setStyleSheet("color: #ffde12; font-size: 20px; font-weight: bold; border: none; background: transparent;");
+
+                auto* status = new QLabel("", box);
+                status->setAlignment(Qt::AlignCenter);
+                status->setStyleSheet("color: #9be7b4; font-size: 12px; border: none; background: transparent;");
+
+                auto* resumeBtn = new QPushButton("RESUME", box);
+                auto* settingsBtn = new QPushButton("SETTINGS (COMING SOON)", box);
+                auto* exitBtn = new QPushButton("EXIT TO MAIN MENU", box);
+
+                const QString btnStyle =
+                    "QPushButton { background-color: #234d34; color: #ecf0f1; border: 2px solid #7fa88c;"
+                    " border-radius: 6px; padding: 8px; font-weight: bold; }"
+                    "QPushButton:hover { border-color: #ffde12; color: #ffde12; }";
+                resumeBtn->setStyleSheet(btnStyle);
+                settingsBtn->setStyleSheet(btnStyle);
+                exitBtn->setStyleSheet(btnStyle);
+
+                vlay->addWidget(title);
+                vlay->addWidget(resumeBtn);
+                vlay->addWidget(settingsBtn);
+                vlay->addWidget(exitBtn);
+                vlay->addWidget(status);
+
+                auto* outer = new QVBoxLayout(pauseMenuWidget);
+                outer->addWidget(box, 0, Qt::AlignCenter);
+
+                connect(resumeBtn, &QPushButton::clicked, this, [this, status]() {
+                    status->clear();
+                    isPaused = false;
+                    pauseMenuWidget->hide();
+                    frameClock.restart();
+                    gameLoopTimer->start(Config::TickMs);
+                    this->setFocus(Qt::OtherFocusReason);
+                });
+                connect(settingsBtn, &QPushButton::clicked, this, [status]() {
+                    status->setText("Settings menu coming soon.");
+                });
+                connect(exitBtn, &QPushButton::clicked, this, [this, status]() {
+                    status->clear();
+                    isPaused = false;
+                    pauseMenuWidget->hide();
+                    setState(GameState::Title);
+                });
+            }
+            pauseMenuWidget->setGeometry(rect());
+            pauseMenuWidget->show();
+            pauseMenuWidget->raise();
         }
         event->accept();
         return;
@@ -410,6 +524,29 @@ void MainWindow::keyPressEvent(QKeyEvent* event) {
             }
             event->accept();
             return;
+        }
+
+        if (currentLevelNumber == 5 && level && !event->isAutoRepeat()) {
+            if (event->key() == Qt::Key_F6 || event->key() == Qt::Key_1) {
+                level->debugJumpLevel5Phase(1);
+                event->accept();
+                return;
+            }
+            if (event->key() == Qt::Key_F7 || event->key() == Qt::Key_2) {
+                level->debugJumpLevel5Phase(2);
+                event->accept();
+                return;
+            }
+            if (event->key() == Qt::Key_F8 || event->key() == Qt::Key_3) {
+                level->debugJumpLevel5Phase(3);
+                event->accept();
+                return;
+            }
+            if (event->key() == Qt::Key_F9 || event->key() == Qt::Key_4) {
+                level->debugJumpLevel5Phase(4);
+                event->accept();
+                return;
+            }
         }
 
         if (isMovementKey(event->key())) {
@@ -503,6 +640,8 @@ bool MainWindow::areBothExplorersAtExit() const {
 }
 
 bool MainWindow::isLevelWon() const {
+    if (currentLevelNumber == 5)
+        return level5CompletedFlag;
     return hasClue(currentLevelNumber) && areBothExplorersAtExit();
 }
 
@@ -527,6 +666,7 @@ void MainWindow::startLevel(int levelNumber) {
 
 void MainWindow::restartCurrentLevel() {
     currentLevelClues.clear();
+    level5CompletedFlag = false;
 
     level->reset();
     hud->resetCurrentLevelHUD(level->getExplorerA()->getMaxHealth(), level->getExplorerB()->getMaxHealth());

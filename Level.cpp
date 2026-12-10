@@ -82,6 +82,16 @@ void Level::loadLevel(int levelNumber)
         AltarPuzzle* altarPuzzle = new AltarPuzzle(scene, this);
         puzzles.append(altarPuzzle);
         connect(altarPuzzle, &Puzzle::solved, sigil, &Sigil::appear);
+    } else if (levelNumber == 5) {
+        currentLevel = 5;
+        explorerA = new Explorer(QColor("#3fae5a"), 5 * TileMap::TileSize, 8 * TileMap::TileSize, Config::MaxHp, TileMap::TileSize);
+        explorerB = new Explorer(QColor("#3f7fd6"), 9 * TileMap::TileSize, 8 * TileMap::TileSize, Config::MaxHp, TileMap::TileSize);
+        explorerA->setFacing(Explorer::Up);
+        explorerB->setFacing(Explorer::Up);
+        scene->addItem(explorerA);
+        scene->addItem(explorerB);
+
+        buildLevel5Puzzles();
     } else {
         // every level has its own map file: level1.txt, level4.txt ...
         currentLevel = levelNumber;
@@ -181,8 +191,6 @@ void Level::loadLevel(int levelNumber)
             buildLevel3Puzzles();
         else if (levelNumber == 4)
             buildLevel4Puzzles();
-        else if (levelNumber == 5)
-            buildLevel5Puzzles();
 
         // Northern boulder gate (48x48: 0 = intact, 1 = weakened, 2 = cleared black passage)
         gateSheet.load(":/sprites/" + tileStyle + "boulder_gate.png");
@@ -356,23 +364,24 @@ void Level::buildLevel4Puzzles()
 // two dials on each trainer's side.
 void Level::buildLevel5Puzzles()
 {
-    QList<QPoint> dials = tileMap->cellsWith('K');
-    if (dials.size() == 0)
-        return;
-
-    QString answer = "";
-    for (int i = 1; i <= 4; i++)
-        answer += Sigil::letterFor(i);
-
-    treasureLock = new LetterDialPuzzle(scene, dials, answer,
-                                        tileMap->finalPlateRectA(), tileMap->finalPlateRectB(), this);
-    puzzles.append(treasureLock);
-    connect(treasureLock, &LetterDialPuzzle::wrongWord, this, &Level::onPuzzleMistake);
-    connect(treasureLock, &Puzzle::solved, this, &Level::openTreasure);
+    level5 = new Level5(scene, explorerA, explorerB, this);
+    connect(level5, &Level5::hazardDamaged, this, [this](int dmg) {
+        if (explorerA) explorerA->takeDamage(dmg);
+        if (explorerB) explorerB->takeDamage(dmg);
+    });
+    connect(level5, &Level5::dialogueRequested, this, [this](const QString& speaker, const QString& text) {
+        emit dialogueRequested(QStringList{text}, speaker);
+    });
+    connect(level5, &Level5::levelCompleted, this, &Level::level5Completed);
+    level5->start();
 }
 
 void Level::update()
 {
+    if (level5 != nullptr && level5->isMovementLocked()) {
+        level5->update(Config::TickMs);
+        return;
+    }
     update(Config::TickMs / 1000.0);
 }
 
@@ -396,6 +405,17 @@ void Level::update(double elapsedSeconds)
     if (heldKeys.contains(Qt::Key_Right)) bx = bx + 1;
     if (heldKeys.contains(Qt::Key_Up)) by = by - 1;
     if (heldKeys.contains(Qt::Key_Down)) by = by + 1;
+
+    if (level5 != nullptr) {
+        const int inv = level5->areControlsInverted() ? -1 : 1;
+        updateExplorerGrid(explorerA, ax * inv, ay * inv, elapsedSeconds);
+        updateExplorerGrid(explorerB, bx * inv, by * inv, elapsedSeconds);
+
+        level5->update(int(elapsedSeconds * 1000.0));
+        explorerA->updateDamageFeedback();
+        explorerB->updateDamageFeedback();
+        return;
+    }
 
     if (tileMap != nullptr) {
         updateExplorerGrid(explorerA, ax, ay, elapsedSeconds);
@@ -445,6 +465,11 @@ void Level::reset()
     explorerA->reset();
     explorerB->reset();
     heldKeys.clear();
+
+    if (level5 != nullptr) {
+        level5->start();
+        return;
+    }
 
     for (int i = 0; i < hazards.size(); i++)
         hazards[i]->reset();
@@ -512,14 +537,15 @@ Explorer* Level::getExplorerB()
 
 int Level::mapPixelWidth() const
 {
+    if (level5 != nullptr) return level5->mapPixelWidth();
     return tileMap ? tileMap->pixelWidth() : World::Cols * World::TileSize;
 }
 
 int Level::mapPixelHeight() const
 {
+    if (level5 != nullptr) return level5->mapPixelHeight();
     return tileMap ? tileMap->pixelHeight() : World::Rows * World::TileSize;
 }
-
 QGraphicsRectItem* Level::addWall(int x, int y, int w, int h)
 {
     QGraphicsRectItem* wall = new QGraphicsRectItem(0, 0, w, h);
@@ -606,6 +632,15 @@ bool Level::hitsWall(Explorer* explorer)
 
 bool Level::canStepToCell(int col, int row) const
 {
+    if (level5 != nullptr) {
+        const QRectF cellRect(col * TileMap::TileSize + 4, row * TileMap::TileSize + 4,
+                              TileMap::TileSize - 8, TileMap::TileSize - 8);
+        for (const QRectF& r : level5->solidRects()) {
+            if (r.intersects(cellRect))
+                return false;
+        }
+        return true;
+    }
     if (tileMap == nullptr)
         return false;
     if (strengthPuzzle != nullptr && strengthPuzzle->blocks(col, row))
@@ -673,6 +708,8 @@ void Level::triggerFlash()
     if (explorerA == nullptr)
         return;
 
+    if (level5 != nullptr) { level5->onEspeonAbility(); return; }
+
     flashFxRemaining = 0.6;
     if (flashFxItem && !flashFxSheet.isNull()) {
         flashFxItem->setPos(explorerA->pos());
@@ -680,11 +717,11 @@ void Level::triggerFlash()
         flashFxItem->show();
     }
 
-    // level 4: if trainer 1 is on the lens, Flash shoots the light beam
+    // level 2: forest spring seal
     if (forestPuzzle != nullptr && !forestPuzzle->isSolved()) {
         forestPuzzle->useFlash(explorerA);
-    // level 3: Flash on the pump plate starts the pump, Flash on the moon stone holds the tide back
-    if (basinPuzzle != nullptr && basinPuzzle->startPump(explorerA)) {
+        // level 3: Flash on the pump plate starts the pump, Flash on the moon stone holds the tide back
+    } else if (basinPuzzle != nullptr && basinPuzzle->startPump(explorerA)) {
         // the pump runs now
     } else if (tidePuzzle != nullptr && tidePuzzle->calmTide(explorerA)) {
         // the tide is calm for a few seconds
@@ -698,6 +735,7 @@ void Level::triggerFlash()
         platePuzzle->revealNextPlate();
     }
 }
+
 void Level::updateFlashEffect(double elapsedSeconds)
 {
     if (flashFxRemaining <= 0.0 || !flashFxItem)
@@ -804,6 +842,8 @@ void Level::onTideSettled()
     QStringList pages;
     pages.append("The tide settles. Something glows on the north bank, Sigil 3 rose out of the water!");
     emit dialogueRequested(pages, "THE TIDAL CHANNEL");
+}
+
 // level 4: trainer 2 picked up the poke ball from the dial chamber
 void Level::onGotMachop()
 {
@@ -857,6 +897,8 @@ void Level::updateGateVisual()
 
 void Level::triggerWaterCannon()
 {
+    if (level5 != nullptr) { level5->onUmbreonAbility(); return; }
+
     if (explorerB == nullptr || tileMap == nullptr)
         return;
 
@@ -953,6 +995,7 @@ void Level::checkDialogueTriggers()
     if (currentLevel == 2) {
         checkLevel2Dialogue();
         return;
+    }
     if (currentLevel == 3) {
         checkLevel3Dialogue();
         return;
@@ -1031,12 +1074,17 @@ void Level::showSigilLetter(int clueId)
 
 void Level::requestClue()
 {
+    if (currentLevel == 5 && level5 != nullptr) {
+        level5->requestClue();
+        return;
+    }
+
     if (tileMap == nullptr)
         return;
     if (currentLevel == 2) {
         requestClueLevel2();
         return;
-      
+    }
     if (currentLevel == 3) {
         requestClueLevel3();
         return;
@@ -1045,6 +1093,7 @@ void Level::requestClue()
         requestClueLevel4();
         return;
     }
+
     if (currentLevel != 1)
         return;
 
@@ -1159,6 +1208,53 @@ void Level::checkLevel3Dialogue()
     }
 }
 
+void Level::checkLevel4Dialogue()
+{
+    if (!area1IntroShown) {
+        area1IntroShown = true;
+        QStringList pages;
+        pages.append("The Ruined Tower. Old mirrors stand in the hall and three crystals glow with Unown letters.");
+        pages.append("A carving on the floor says: Light the crystal of the third seal.\nThe seals you carry are the letters in the top bar.");
+        pages.append("Trainer 1: stand on the golden lens and press [E] to shine Flash.\nTrainer 2: step on the round switch under a mirror to turn it.");
+        pages.append("The mirrors are chained together. A switch turns its own mirror AND the next one on the chain.\nAfter the first turn you have 20 seconds before they slide back.");
+        emit dialogueRequested(pages, "AREA 1 - MIRROR HALL");
+        return;
+    }
+
+    QPoint cellA = explorerA->gridCell();
+    QPoint cellB = explorerB->gridCell();
+
+    // the dark corridor is rows 24 to 32, between the rock entrance and the dial chamber
+    if (entranceOpen && !corridorIntroShown && (cellA.y() <= 32 || cellB.y() <= 32)) {
+        corridorIntroShown = true;
+        QStringList pages;
+        pages.append("This hall is pitch dark. Most of the floor stones are broken and drop you back down.");
+        pages.append("Trainer 1: stand on the lantern and press [E]. The safe stones glow for 2 seconds.\nRemember the path! Both trainers have to make it across.");
+        emit dialogueRequested(pages, "AREA 2 - DARK CORRIDOR");
+        return;
+    }
+
+    // the dial chamber starts above row 23
+    if (entranceOpen && !area2IntroShown && (cellA.y() <= 22 || cellB.y() <= 22)) {
+        area2IntroShown = true;
+        QStringList pages;
+        pages.append("Three stone dials guard the top of the tower, joined by a stone bar.\nStepping on a dial turns it AND the dial on its right.");
+        pages.append("The carving reads: Speak the first three seals in the order they were found.\nThen both trainers stand on the golden plates together. A wrong word wakes the spikes.");
+        emit dialogueRequested(pages, "AREA 3 - DIAL CHAMBER");
+        return;
+    }
+
+    // the boulder room is above row 11
+    if (!boulderIntroShown && (cellA.y() <= 10 || cellB.y() <= 10)) {
+        boulderIntroShown = true;
+        QStringList pages;
+        pages.append("Heavy boulders and deep holes. The Master Ball shines at the far end.");
+        pages.append("Only a strong Pokemon can push these. If a boulder gets stuck,\nTrainer 2 can step on the red rune to put them all back.");
+        emit dialogueRequested(pages, "AREA 4 - BOULDER ROOM");
+    }
+}
+
+
 // what the H key says in level 3, depending on how far the players are
 void Level::requestClueLevel3()
 {
@@ -1222,6 +1318,9 @@ void Level::unloadLevel()
     delete sigil;
     sigil = nullptr;
 
+    delete level5;
+    level5 = nullptr;
+
     if (scene)
         scene->clear();
 
@@ -1257,8 +1356,7 @@ void Level::unloadLevel()
     pumpHintShown = false;
 }
 
-void Level::randomizeDemoConfig()
-{
+void Level::randomizeDemoConfig(){
     if (!tileMap || !explorerA || !explorerB)
         return;
 
@@ -1295,4 +1393,43 @@ void Level::randomizeDemoConfig()
         explorerB->setGridPosition(cellB.x(), cellB.y());
         explorerB->setFacing(static_cast<Explorer::Facing>(rng->bounded(4)));
     }
+}
+
+
+
+void Level::debugJumpLevel5Phase(int phaseNumber)
+{
+    if (level5 != nullptr)
+        level5->debugJumpToPhase(phaseNumber);
+}
+
+void Level::onMousePress(const QPointF& scenePos)
+{
+    if (level5 != nullptr)
+        level5->onMousePress(scenePos);
+}
+
+void Level::onMouseMove(const QPointF& scenePos)
+{
+    if (level5 != nullptr)
+        level5->onMouseMove(scenePos);
+}
+
+void Level::onMouseRelease(const QPointF& scenePos)
+{
+    if (level5 != nullptr)
+        level5->onMouseRelease(scenePos);
+}
+
+
+bool Level::hasCameraOverride() const
+{
+    return level5 != nullptr && level5->hasCameraOverride();
+}
+
+QPointF Level::cameraOverrideTarget() const
+{
+    if (level5 != nullptr)
+        return level5->cameraOverrideTarget();
+    return QPointF();
 }

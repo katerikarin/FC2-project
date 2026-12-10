@@ -129,6 +129,8 @@ LevelSelectWidget::LevelSelectWidget(QWidget* parent)
 
 bool LevelSelectWidget::isMapImplemented(int levelNumber) const
 {
+    if (levelNumber == 5)
+        return QFile::exists(QStringLiteral(":/maps/level5_phase1.txt"));
     return QFile::exists(QStringLiteral(":/maps/level%1.txt").arg(levelNumber));
 }
 
@@ -186,8 +188,8 @@ void LevelSelectWidget::selectNode(int levelNumber, bool animateWalk)
     // Refresh node button styles (locked vs unlocked vs cleared vs selected outline)
     for (int i = 0; i < 5; ++i) {
         const int lvl = i + 1;
-        const bool unlocked = (lvl <= m_saveData.highestUnlocked) && isMapImplemented(lvl);
         const bool cleared  = m_saveData.levelCleared[i];
+        const bool unlocked = ((lvl <= m_saveData.highestUnlocked) || cleared) && isMapImplemented(lvl);
         const bool selected = (lvl == m_selectedLevel);
 
         m_nodeBtns[i]->setEnabled(unlocked);

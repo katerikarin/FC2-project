@@ -21,6 +21,7 @@
 #include "LetterDialPuzzle.h"
 #include "PatrolHazard.h"
 #include "DarkPathPuzzle.h"
+#include "Level5.h"
 #include "ForestSpringPuzzle.h"
 #include "BasinPuzzle.h"
 #include "TideHazard.h"
@@ -58,9 +59,18 @@ public:
     void unloadLevel();
     void randomizeDemoConfig();
 
+    void debugJumpLevel5Phase(int phaseNumber);
+    bool hasCameraOverride() const;
+    QPointF cameraOverrideTarget() const;
+    void onMousePress(const QPointF& scenePos);
+    void onMouseMove(const QPointF& scenePos);
+    void onMouseRelease(const QPointF& scenePos);
+
+
 signals:
     void clueCollected(int clueId);
     void dialogueRequested(const QStringList& pages, const QString& speaker = QString());
+    void level5Completed();
 
 private slots:
     void openGate();
@@ -165,6 +175,8 @@ private:
     bool boulderIntroShown = false;
     bool gateIntroShown = false;
     bool pumpHintShown = false;     // level 3: the 'pump is off' message only shows once
+
+    Level5* level5 = nullptr;
 };
 
 #endif // LEVEL_H
