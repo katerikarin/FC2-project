@@ -1,0 +1,198 @@
+{
+  "tileSize": 24,
+  "tiles": {
+    "grass_a": [
+      0,
+      0
+    ],
+    "grass_b": [
+      1,
+      0
+    ],
+    "grass_c": [
+      2,
+      0
+    ],
+    "grass_flowers": [
+      3,
+      0
+    ],
+    "tall_grass": [
+      4,
+      0
+    ],
+    "sand": [
+      5,
+      0
+    ],
+    "water_0": [
+      6,
+      0
+    ],
+    "water_1": [
+      7,
+      0
+    ],
+    "water_2": [
+      8,
+      0
+    ],
+    "water_3": [
+      9,
+      0
+    ],
+    "shore_N": [
+      10,
+      0
+    ],
+    "shore_S": [
+      11,
+      0
+    ],
+    "shore_E": [
+      12,
+      0
+    ],
+    "shore_W": [
+      13,
+      0
+    ],
+    "shore_NW": [
+      14,
+      0
+    ],
+    "shore_NE": [
+      15,
+      0
+    ],
+    "shore_SW": [
+      0,
+      1
+    ],
+    "shore_SE": [
+      1,
+      1
+    ],
+    "shore_in_NW": [
+      2,
+      1
+    ],
+    "shore_in_NE": [
+      3,
+      1
+    ],
+    "shore_in_SW": [
+      4,
+      1
+    ],
+    "shore_in_SE": [
+      5,
+      1
+    ],
+    "hill_nw": [
+      6,
+      1
+    ],
+    "hill_n": [
+      7,
+      1
+    ],
+    "hill_ne": [
+      8,
+      1
+    ],
+    "hill_w": [
+      9,
+      1
+    ],
+    "hill_fill": [
+      10,
+      1
+    ],
+    "hill_e": [
+      11,
+      1
+    ],
+    "hill_cliff_w": [
+      12,
+      1
+    ],
+    "hill_cliff": [
+      13,
+      1
+    ],
+    "hill_cliff_e": [
+      14,
+      1
+    ],
+    "hill_shadow": [
+      15,
+      1
+    ],
+    "road_1": [
+      0,
+      2
+    ],
+    "road_2": [
+      1,
+      2
+    ],
+    "road_3": [
+      2,
+      2
+    ],
+    "road_4": [
+      3,
+      2
+    ],
+    "road_5": [
+      4,
+      2
+    ],
+    "road_6": [
+      5,
+      2
+    ],
+    "road_7": [
+      6,
+      2
+    ],
+    "road_8": [
+      7,
+      2
+    ],
+    "road_9": [
+      8,
+      2
+    ],
+    "road_10": [
+      9,
+      2
+    ],
+    "road_11": [
+      10,
+      2
+    ],
+    "road_12": [
+      11,
+      2
+    ],
+    "road_13": [
+      12,
+      2
+    ],
+    "road_14": [
+      13,
+      2
+    ],
+    "road_15": [
+      14,
+      2
+    ]
+  },
+  "notes": {
+    "road_N": "bitmask N=1 E=2 S=4 W=8, road_10 = horizontal, road_5 = vertical",
+    "shore_X": "X = side(s) the WATER is on",
+    "water_0..3": "4-frame animation"
+  }
+}
