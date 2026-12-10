@@ -217,15 +217,15 @@ void Level5::spawnAbilityVfx(const QString& sheetPath, const QPointF& pos)
     m_phaseItems.append(fxItem);
 
     for (int f = 1; f < qMin(4, frameCount); ++f) {
-        QTimer::singleShot(f * 75, this, [fxItem, sheet, f, frameW, frameH]() {
-            if (fxItem && fxItem->scene())
+        QTimer::singleShot(f * 75, this, [this, fxItem, sheet, f, frameW, frameH]() {
+            if (m_phaseItems.contains(fxItem))
                 fxItem->setPixmap(sheet.copy(f * frameW, 0, frameW, frameH));
         });
     }
     QTimer::singleShot(320, this, [this, fxItem]() {
-        m_phaseItems.removeOne(fxItem);
-        if (m_scene && fxItem && fxItem->scene() == m_scene)
-            m_scene->removeItem(fxItem);
+        if (!m_phaseItems.removeOne(fxItem))
+            return;                 // a phase change already deleted it
+        m_scene->removeItem(fxItem);
         delete fxItem;
     });
 }
