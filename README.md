@@ -129,6 +129,34 @@ classDiagram
     Hazard <|-- TilePoisonHazard
 ```
 
+### Game-loop sequence
+
+```mermaid
+sequenceDiagram
+    participant App as Qt Application
+    participant MW as MainWindow
+    participant L as Level
+    participant E as Explorers
+    participant P as Puzzles
+    participant H as Hazards
+    participant HUD as HUDWidget
+
+    App->>MW: Construct window
+    MW->>L: loadLevel(n)
+    L->>E: Create trainers
+    L->>H: Create hazards
+    L->>P: Create puzzles
+    loop Every 16 ms while Playing
+        MW->>L: update(dt)
+        L->>E: Move and animate
+        L->>H: Check hazards
+        L->>P: Check puzzles
+        L-->>MW: Clue and dialogue signals
+        MW->>HUD: Refresh health
+        MW->>MW: Check death, then completion
+    end
+```
+
 ## Team
 
 | Member | Contributions |
